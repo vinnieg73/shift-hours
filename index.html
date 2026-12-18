@@ -2190,6 +2190,9 @@ details.help li::marker { color: var(--ink-3); }
         const r2 = match(pq.alt, null, max).filter(x => !r.some(y => y.label === x.label));
         r = r.length ? r.concat(r2).slice(0, max) : r2;
       }
+      // a state on its own ("TX", "dc") names no place: offer its biggest places, so there is somewhere to start
+      const st = r.length ? null : ST_BY_KEY[words(q)];
+      if (st && !outside(st)) r = P.filter(p => p.st === st).sort((a, b) => b.r - a.r || a.k.length - b.k.length || (a.n < b.n ? -1 : 1)).slice(0, max).map(placeItem);
       return r;
     }
     return { index, search, zip, findPlace, parseQ, key, NAMES, CONUS, DOD, isDod, rateOn, get data() { return D; }, get places() { return P; } };

@@ -46,6 +46,20 @@ const NOW = new Date('2026-12-17T15:40:00'); // a Thursday in December, FY 2027
     await done(X, '2');
   }
 
+  // ---- 3: a state on its own lists that state's biggest places instead of "No U.S. place called" ----
+  {
+    const X = await open({ 'shift-hours-view': 'pd' });
+    for (const [q, want] of [['TX', 'Houston, TX'], ['dc', 'Washington, DC'], ['D.C.', 'Washington, DC']]) {
+      await X.p.fill('#pdQ', ''); await X.p.type('#pdQ', q); await X.p.clock.runFor(50);
+      const s = await X.p.$eval('#pdSug', u => u.hidden ? [] : [...u.querySelectorAll('li[data-i] b')].map(x => x.textContent));
+      ok('"' + q + '" suggests ' + want + ' first', s[0] === want && s.every(x => x.endsWith(want.slice(-2))) && (await X.p.$eval('#pdErr', e => e.hidden)), s.join(' | '));
+    }
+    // a word that is a state but also starts place names keeps its place matches
+    await X.p.fill('#pdQ', ''); await X.p.type('#pdQ', 'texas'); await X.p.clock.runFor(50);
+    ok('"texas" still lists places named Texas', /^Texas/.test(await T(X.p, '#pdSug li[data-i="0"] b')), await T(X.p, '#pdSug li[data-i="0"] b'));
+    await done(X, '3');
+  }
+
   await b.close();
   console.log(R.join('\n')); const f = R.filter(x => x.startsWith('FAIL')).length; console.log(f ? 'FAILS: ' + f : 'ALL PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.log(R.join('\n')); console.log('CRASH', e); process.exit(2); });
