@@ -174,6 +174,20 @@ const phone = mobile === '1';
     await D.ctx.close();
   });
 
+  // ---- 9: hovering a month or year arrow firms its outline, like Copy, Clear and the other keys ----
+  if (!phone) await guard(9, async () => {
+    const A = await mk({}, { clock: NOW });
+    await A.p.goto(base + '#months'); await A.p.clock.runFor(300);
+    const bc = sel => A.p.$eval(sel, e => getComputedStyle(e).borderTopColor);
+    await A.p.hover('#moCopy'); await A.p.clock.runFor(300); await A.p.waitForTimeout(250);
+    const copy = await bc('#moCopy');
+    for (const k of ['#moNext', '#moYPrev']) {
+      const before = await bc(k); await A.p.hover(k); await A.p.clock.runFor(300); await A.p.waitForTimeout(250);
+      ok(k + ' outline firms on hover, the same as Copy', (await bc(k)) === copy && before !== copy, before + ' -> ' + (await bc(k)) + ' (Copy ' + copy + ')');
+    }
+    ok('9: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
+  });
+
   console.log(R.join('\n'));
   await b.close();
   process.exit(R.some(r => r.startsWith('FAIL')) ? 1 : 0);

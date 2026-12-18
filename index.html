@@ -705,6 +705,7 @@ details.help li::marker { color: var(--ink-3); }
 }
 @media (hover: hover) {
   #moView .mstep:hover, #moView .mo:hover { color: var(--ink); }
+  #moView .mstep:hover { border-color: var(--ink-3); } /* like every other key: the outline firms up too */
   #moView .mo:not([aria-current="true"]):hover { box-shadow: inset 0 0 0 1px var(--ink-3); }
 }
 
