@@ -258,6 +258,17 @@ const NOW = new Date('2026-12-17T15:40:00'); // a Thursday in December, FY 2027
     }
   }
 
+  // ---- 14: a screen reader hears the new trip total (or why there is none) when a tap changes it ----
+  {
+    const X = await open(trip('CO', 'Denver', '2027-01-11', '2027-01-15'));
+    ok('nothing is spoken on load', (await T(X.p, '#pdTripSt')) === '', await T(X.p, '#pdTripSt'));
+    await X.p.click('#pdRows .mchip[data-j="0"]'); await X.p.clock.runFor(50);
+    ok('a meal tap speaks the new total', (await T(X.p, '#pdTripSt')) === 'Trip total ' + (await T(X.p, '#pdTotal')) + '.', await T(X.p, '#pdTripSt'));
+    await X.p.$eval('#pdBack', e => { e.value = '2027-01-09'; e.dispatchEvent(new Event('change', { bubbles: true })); });
+    ok('a Return before Leave speaks why there is no total', (await T(X.p, '#pdTripSt')) === 'The return day is before the day you leave.', await T(X.p, '#pdTripSt'));
+    await done(X, '14');
+  }
+
   await b.close();
   console.log(R.join('\n')); const f = R.filter(x => x.startsWith('FAIL')).length; console.log(f ? 'FAILS: ' + f : 'ALL PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.log(R.join('\n')); console.log('CRASH', e); process.exit(2); });

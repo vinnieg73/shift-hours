@@ -1035,6 +1035,7 @@ details.help li::marker { color: var(--ink-3); }
         <dl class="bd" id="pdBreak"></dl>
         <div class="big"><div class="hm" id="pdTotal"></div><button type="button" class="copy" id="pdCopy" aria-label="Copy trip total">Copy</button></div>
         <p class="pdnote" id="pdNote"></p>
+        <div class="sr" id="pdTripSt" role="status" aria-live="polite"></div>
         <details class="days" id="pdDaysDisc" open>
           <summary>Day by day <span>tap a meal you were given</span></summary>
           <div class="wlist">
@@ -2478,9 +2479,12 @@ details.help li::marker { color: var(--ink-3); }
       fullAmt: sum(x => x.travel ? 0 : x.base), travelAmt: sum(x => x.travel ? x.base : 0), off: sum(x => x.off), total: sum(x => x.hotel + x.mie) };
   }
   function fmtD(d, long) { return long ? MON[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() : DOW[d.getDay()] + ' ' + MON[d.getMonth()] + ' ' + d.getDate(); }
+  let tripSaid = null; // what the trip status last held: the first render sets it quietly, later changes are spoken
+  const sayTrip = (t) => { if (tripSaid !== null && t !== tripSaid) $('pdTripSt').textContent = t; tripSaid = t; };
   function renderTrip() {
     $('pdLeave').value = S.leave || ''; $('pdBack').value = S.back || '';
     const r = compute();
+    if (D) sayTrip(r.err || 'Trip total ' + usd(r.total) + '.');
     $('pdBack').classList.toggle('bad', !!(r.bad || r.badB)); $('pdLeave').classList.toggle('bad', !!r.badA);
     if (r.err) {
       $('pdTotal').innerHTML = '<span class="cur">$</span>0<span class="cts">.00</span>'; $('pdTotal').classList.add('err'); $('pdCopy').disabled = true;
