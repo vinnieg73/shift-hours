@@ -346,6 +346,10 @@ details.help li::marker { color: var(--ink-3); }
 .dside { flex: 1 1 220px; min-width: 0; }
 .dside p, .incoming p { margin: 0 0 10px; font-size: 14px; line-height: 1.45; color: var(--ink-2); overflow-wrap: anywhere; }
 .incoming p b { color: var(--ink); font-weight: 600; }
+/* one question, then its keys: the panel's gap is the only space between them */
+.incoming p { margin: 0; }
+/* a ghost key sits in a row of 40px keys here, also where ghosts are 36px elsewhere (desktop) */
+.card.data .ghost { height: 40px; }
 /* the code stays black on white in both themes, so any camera reads it */
 .qr { flex: none; width: 100%; max-width: 300px; aspect-ratio: 1; padding: 10px; background: #FFFFFF; border: 1px solid var(--rule-strong); border-radius: var(--rc); }
 .qr svg { display: block; width: 100%; height: 100%; }
