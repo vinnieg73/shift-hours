@@ -1,0 +1,38 @@
+// Checks for the 2026-12-18 per diem revamp. Each block has a check that fails on a481b4f (the page before it).
+// usage: node tests/revamp-perdiem.test.js <base> <w> <h> <mobile 0/1> <scheme>
+process.env.TZ = 'America/New_York'; // dates below are wall-clock dates there, like the browser's timezoneId
+const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
+const [base = 'http://127.0.0.1:8853/', w = '402', h = '874', mobile = '1', scheme = 'light'] = process.argv.slice(2);
+const R = []; const ok = (n, c, i) => R.push((c ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? '  [' + i + ']' : ''));
+const PK = 'shift-hours-perdiem-v1';
+const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'perdiem-fy2027.json'), 'utf8'));
+const trip = (st, n, leave = '', back = '', given = {}, ch = null) => ({ [PK]: { sel: { t: 'p', st, n }, ch, leave, back, given }, 'shift-hours-view': 'pd' });
+const NOW = new Date('2026-12-17T15:40:00'); // a Thursday in December, FY 2027
+
+(async () => {
+  const b = await chromium.launch();
+  const mk = async (seed, o = {}) => {
+    const ctx = await b.newContext({ viewport: { width: o.w || +w, height: +h }, isMobile: mobile === '1', hasTouch: mobile === '1', colorScheme: scheme, serviceWorkers: 'block', timezoneId: 'America/New_York', permissions: ['clipboard-read', 'clipboard-write'] });
+    await ctx.route('**/beacon.min.js', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+    if (o.route) await o.route(ctx);
+    if (seed) await ctx.addInitScript(S => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.clear(); Object.entries(S).forEach(([k, v]) => localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v))); } }, seed);
+    const p = await ctx.newPage(); const errs = [];
+    p.on('pageerror', e => errs.push('pageerror ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|Failed to fetch/.test(m.text())) errs.push('console ' + m.text()); });
+    await p.clock.install({ time: o.clock || NOW });
+    return { ctx, p, errs };
+  };
+  const open = async (seed, o) => { const X = await mk(seed, o); await X.p.goto(base); if (!o || !o.noWait) await X.p.waitForFunction(() => window.__perdiem && window.__perdiem.core.data, null, { timeout: 15000 }); await X.p.clock.runFor(100); return X; };
+  const T = (p, sel) => p.$eval(sel, e => e.textContent.trim());
+  const done = async (X, tag) => { ok(tag + ': no page errors', !X.errs.length, X.errs.join(' | ')); await X.ctx.close(); };
+
+  // ---- 1: the trip card sits flush under the rates: a straight hairline, no extra gap ----
+  {
+    const X = await open(trip('CO', 'Denver', '2027-01-11', '2027-01-15'));
+    const c = await X.p.$eval('#pdView .trip2', e => { const s = getComputedStyle(e); return { r: s.borderTopLeftRadius, m: s.marginTop }; });
+    ok('trip card hairline is straight and has no gap above it', c.r === '0px' && c.m === '0px', JSON.stringify(c));
+    await done(X, '1');
+  }
+
+  await b.close();
+  console.log(R.join('\n')); const f = R.filter(x => x.startsWith('FAIL')).length; console.log(f ? 'FAILS: ' + f : 'ALL PASSED'); process.exit(f ? 1 : 0);
+})().catch(e => { console.log(R.join('\n')); console.log('CRASH', e); process.exit(2); });

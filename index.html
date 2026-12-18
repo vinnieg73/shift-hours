@@ -570,7 +570,8 @@ details.help li::marker { color: var(--ink-3); }
 #pdView .badges { margin-top: 12px; }
 
 /* trip total */
-#pdView .trip2 { position: relative; padding-top: 4px; }
+/* the trip card borrows .card.week; inside the one panel it is a plain section: no gap above it, a straight hairline */
+#pdView .trip2 { position: relative; margin-top: 0; padding-top: 4px; border-radius: 0; }
 #pdView .whead { margin-bottom: 0; }
 #pdView .whead em { margin-left: 8px; padding: 2px 6px; border: 1px solid var(--rule); border-radius: 4px; font: 500 13px var(--mono); color: var(--ink-3); font-style: normal; }
 #pdView .dates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
