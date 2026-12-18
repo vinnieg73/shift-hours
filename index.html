@@ -1762,7 +1762,8 @@ details.help li::marker { color: var(--ink-3); }
     if (e.key !== 'Enter' || !e.target.classList.contains('tin')) return;
     e.preventDefault();
     const all = [...e.currentTarget.querySelectorAll('.tin')], i = all.indexOf(e.target);
-    if (all[i + 1]) all[i + 1].focus(); else e.target.blur();
+    // the next box's old time is selected, as Tab does, so typing replaces it instead of adding to it
+    if (all[i + 1]) { all[i + 1].focus(); all[i + 1].select(); } else e.target.blur();
   };
   $('form').addEventListener('keydown', nextOnEnter);
   // the week: Enter moves to the next box of the open day; from its last box (or Escape) it folds the day

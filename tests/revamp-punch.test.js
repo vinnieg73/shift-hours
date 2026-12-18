@@ -211,6 +211,18 @@ function genCase() {
     noErr('7', A); await A.ctx.close();
   }
 
+  // ---- 8: Enter from Start selects the End box's old time, so typing replaces it ----
+  {
+    const A = await mk({ [HK]: hours({ nBreaks: 1, start: { v: '900', ap: 'am' }, end: { v: '517', ap: 'pm' }, br: [{ min: '30', s: { v: '', ap: 'pm' }, e: { v: '', ap: 'pm' } }, br(), br()] }) });
+    await A.p.goto(base); await A.p.waitForTimeout(200);
+    await A.p.focus('#startIn'); await A.p.keyboard.press('Enter'); await A.p.keyboard.type('530');
+    ok('Start, Enter, 530: the end is 530', (await V(A.p, '#endIn')) === '530', await V(A.p, '#endIn'));
+    await A.p.keyboard.press('Enter'); await A.p.keyboard.type('45');
+    ok('End, Enter, 45: the break is 45', (await V(A.p, '#bmin0')) === '45', await V(A.p, '#bmin0'));
+    ok('and the total is 7.75', (await T(A.p, '#hm')).startsWith('7.75'), await T(A.p, '#hm'));
+    noErr('8', A); await A.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);
