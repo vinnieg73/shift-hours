@@ -307,6 +307,8 @@ const lost = (was, now, skip = []) => { const a = leaves(was), b = leaves(now); 
     const q = await A.p.evaluate(() => { const s = document.querySelector('#qrBox svg'), n = +s.getAttribute('viewBox').split(' ')[2]; return { n, ver: (n - 17) / 4, px: s.getBoundingClientRect().width / n }; });
     // version 20 (97 modules) at 2.5 CSS px a module is about what a phone camera reads off another screen
     ok('8 a full week, three breaks, a live punch and a trip fit a QR code a camera can read', q.ver <= 20 && q.px >= 2.5, JSON.stringify(q));
+    const words = await A.p.$$eval('#movePanel .dside p', l => l.map(x => x.textContent));
+    ok('8 the Move panel says it in two short sentences each', words[0] === 'On the other device, scan this code with the camera or open the link. The link holds your data, so keep it to yourself.' && words[1] === 'On iPhone the link opens in Safari, not in the app on your home screen. To move into that app, use Save backup here and Restore there.', words.join(' / '));
     const link = await A.p.evaluate(async () => location.origin + location.pathname + '#move=' + await window.__backup.encode(window.__backup.bundle()));
     // opened in a tab that already shows the page: after the answer, Back does not bring the link back
     await seed(A.p, {}); await A.p.goto(base); await A.p.waitForTimeout(200);
