@@ -188,6 +188,19 @@ const phone = mobile === '1';
     ok('9: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
   });
 
+  // ---- 10: Graphite Tool: no soft shadow anywhere, only the 1px solid key lip ----
+  await guard(10, async () => {
+    const A = await mk({}, { clock: NOW });
+    const soft = [];
+    for (const v of ['', '#perdiem', '#months']) {
+      await A.p.goto(base + v); await A.p.clock.runFor(400);
+      soft.push(...await A.p.evaluate(() => { const out = []; document.querySelectorAll('*').forEach(e => { for (const ps of [null, '::before', '::after']) { const sh = getComputedStyle(e, ps).boxShadow; if (sh && sh !== 'none' && sh.split(/,(?![^(]*\))/).some(x => { const n = x.replace(/rgba?\([^)]*\)/, '').match(/-?[\d.]+px/g) || []; return n.length >= 3 && parseFloat(n[2]) > 0; })) out.push((e.id || e.className || e.tagName) + (ps || '') + ': ' + sh); } }); return out; }));
+    }
+    ok('no blurred shadow on any element (the view bar thumb had one)', !soft.length, [...new Set(soft)].join(' | '));
+    ok('the view bar thumb keeps its solid lip', /0px 1px 0px/.test(await A.p.$eval('#viewSeg', e => getComputedStyle(e, '::before').boxShadow)));
+    ok('10: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
+  });
+
   console.log(R.join('\n'));
   await b.close();
   process.exit(R.some(r => r.startsWith('FAIL')) ? 1 : 0);
