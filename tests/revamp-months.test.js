@@ -148,6 +148,17 @@ const phone = mobile === '1';
     ok('6: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
   });
 
+  // ---- 7: desktop: the two columns of Months end close together (no tall empty space under the calendar) ----
+  if (+w >= 900) await guard(7, async () => {
+    const A = await mk({}, { clock: NOW });
+    await A.p.goto(base + '#months'); await A.p.clock.runFor(300);
+    const m = await A.p.evaluate(() => { const end = c => Math.max(...[...c.children].filter(k => k.offsetParent && !k.matches('details')).map(k => k.getBoundingClientRect().bottom)); const [l, r] = document.querySelectorAll('#moView .mogrid > .card'); const rows = new Set([...document.querySelectorAll('#moMonths .mo')].map(t => Math.round(t.getBoundingClientRect().top))).size; return { l: end(l), r: end(r), rows, panel: document.querySelector('#moView .mogrid').getBoundingClientRect().bottom }; });
+    ok('December 2026: the left column ends within 60px of the right', Math.abs(m.r - m.l) <= 60, Math.round(m.l) + ' vs ' + Math.round(m.r));
+    ok('the year is two rows of six', m.rows === 2, m.rows);
+    ok('the whole Months panel fits a 900px-tall window', m.panel <= 900, Math.round(m.panel));
+    ok('7: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
+  });
+
   console.log(R.join('\n'));
   await b.close();
   process.exit(R.some(r => r.startsWith('FAIL')) ? 1 : 0);

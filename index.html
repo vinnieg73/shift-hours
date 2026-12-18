@@ -796,7 +796,8 @@ details.help li::marker { color: var(--ink-3); }
   #moHrs { font-size: 76px; }
   #moView .readout .big { padding: 22px 16px 20px 20px; }
   #moView .mline { padding-left: 20px; }
-  #moView .months { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  /* the two columns balance: a taller calendar on the left, the year in two rows of six on the right */
+  #moView .cal .d { height: 52px; }
   #moView .myear { display: flex; flex-direction: column; }
   #moView .yhols { display: block; margin-top: 18px; }
   #moView .yhols .label { display: block; margin-bottom: 4px; font: 600 14px/1.2 var(--sans); color: var(--ink); }
