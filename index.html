@@ -558,7 +558,7 @@ details.help li::marker { color: var(--ink-3); }
 #pdView .mo { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; height: 46px; border-radius: 4px; background: var(--well); }
 #pdView .mo span { font: 500 13px/1 var(--sans); color: var(--ink-3); }
 #pdView .mo b { font: 500 14px/1 var(--mono); letter-spacing: -.02em; color: var(--ink); }
-#pdView .mo.now { position: relative; z-index: 1; outline: 1px solid var(--ember); outline-offset: -1px; background: var(--stamp-wash); }
+#pdView .mo.now { position: relative; z-index: 1; outline: 1px solid var(--ember); outline-offset: -1px; background: var(--card); }
 #pdView .mo.now span, #pdView .mo.now b { color: var(--ember); font-weight: 600; }
 /* meals & incidentals: plain aligned rows */
 #pdView .mie > div { display: flex; align-items: center; gap: 8px; min-height: 32px; border-bottom: 1px solid var(--rule); }
@@ -655,7 +655,8 @@ details.help li::marker { color: var(--ink-3); }
 #moView .cal .d { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 44px; border-radius: 4px; font: 500 14px/1 var(--mono); color: var(--ink-3); }
 #moView .cal .d.w { background: var(--well); color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule); }
 #moView .cal .d.h::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--ink); }
-#moView .cal .d.now { outline: 1px solid var(--ember); outline-offset: -1px; background: var(--stamp-wash); color: var(--ember); font-weight: 600; }
+/* today: lifted to the panel colour, where the ember number keeps AA contrast (on the wash it was 4.1:1) */
+#moView .cal .d.now { outline: 1px solid var(--ember); outline-offset: -1px; background: var(--card); color: var(--ember); font-weight: 600; }
 #moView .cal .d.now.h::after { background: var(--ember); }
 #moView .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 13px; color: var(--ink-3); }
 #moView .legend i { display: inline-block; vertical-align: -2px; width: 14px; height: 14px; margin-right: 6px; border-radius: 3px; background: var(--well); box-shadow: inset 0 0 0 1px var(--rule-strong); }
@@ -680,6 +681,8 @@ details.help li::marker { color: var(--ink-3); }
 #moView .mo[aria-current="true"] span { color: var(--ink); }
 #moView .mo.now { position: relative; outline: 1px solid var(--ember); outline-offset: -1px; }
 #moView .mo.now b { color: var(--ember); }
+/* this month while it is the one shown: the ember frame says "now"; the number stays ink on the pressed fill for contrast */
+#moView .mo.now[aria-current="true"] b { color: var(--ink); }
 #moView .ysub { margin-top: 10px; font: 500 13px/1.4 var(--mono); color: var(--ink-3); }
 #moView details.help { margin: 12px calc(-1 * var(--pad)) -14px; }
 /* the whole year's holidays: only on a wide screen, where the year column has room */

@@ -35,6 +35,29 @@ const phone = mobile === '1';
     ok('1 (' + vw + '): no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
   }
 
+  // ---- 2: today and this month in ember stay readable (WCAG AA 4.5:1) wherever they are marked ----
+  {
+    const A = await mk({}, { clock: NOW });
+    await A.p.goto(base + '#months'); await A.p.clock.runFor(300);
+    const cr = sel => A.p.$eval(sel, (el) => {
+      const lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+      const L = s => { const [r, g, b] = s.match(/[\d.]+/g).map(Number); return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b); };
+      let bg; for (let e = el; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (!/rgba\(.*, 0\)|transparent/.test(c)) { bg = c; break; } }
+      const a = L(getComputedStyle(el).color), z = L(bg); return +((Math.max(a, z) + .05) / (Math.min(a, z) + .05)).toFixed(2);
+    });
+    const today = await cr('#moCal .d.now'), tile = await cr('#moMonths .mo.now b');
+    ok('today in the calendar reads at 4.5:1 or more', today >= 4.5, today);
+    ok('this month\'s tile number reads at 4.5:1 or more', tile >= 4.5, tile);
+    await A.p.evaluate(() => window.__months.go(2026, 0));
+    ok('this month\'s tile keeps its ember number while another month is shown', await A.p.$eval('#moMonths .mo.now b', e => getComputedStyle(e).color === getComputedStyle(document.getElementById('moHrs')).color));
+    await A.p.evaluate(() => { window.__perdiem.setView('pd'); });
+    await A.p.waitForFunction(() => !document.getElementById('pdEmpty').textContent.includes('Loading'), null, { timeout: 10000 }).catch(() => {});
+    await A.p.fill('#pdQ', '80202'); await A.p.clock.runFor(500); await A.p.keyboard.press('Enter'); await A.p.clock.runFor(500);
+    const pdm = await A.p.$('#pdMonths .mo.now') ? await cr('#pdMonths .mo.now b') : 0;
+    ok('per diem: this month\'s lodging reads at 4.5:1 or more', pdm >= 4.5, pdm);
+    ok('2: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
+  }
+
   console.log(R.join('\n'));
   await b.close();
   process.exit(R.some(r => r.startsWith('FAIL')) ? 1 : 0);
