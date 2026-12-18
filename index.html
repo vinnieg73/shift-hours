@@ -727,6 +727,11 @@ details.help li::marker { color: var(--ink-3); }
   /* 44px targets on phones: 12/24 and Help in the header, Settings' choices, the timecard's keys */
   .fmtbox .seg button, .settings .srow > .seg button, .wdone, .card.week .whead .ghost, .wrow.m-add .wsum { height: 44px; }
   .helpkey { width: 46px; height: 46px; }
+  /* and the keys left over, so every key on a phone is one 44px size: the Copy keys, Your data, the month arrows, Day by day */
+  .copy, .card.data .key, .card.data .ghost { height: 44px; }
+  #moView .mstep:not(.ys) { height: 44px; }
+  @media (min-width: 361px) { #moView .mstep:not(.ys) { width: 44px; } } /* 40px wide at 360px and under, where "September 2027" needs the room */
+  #pdView details.days > summary { min-height: 44px; }
   .settings .srow > .seg { flex: 1 1 100%; }
   /* timecard: AM/PM is one key that flips when tapped */
   .wrow .seg.ap button[aria-pressed="false"] { display: none; }
@@ -783,7 +788,9 @@ details.help li::marker { color: var(--ink-3); }
   #form .result { padding: 18px var(--pad); border-top: 0; border-left: 1px solid var(--rule); align-self: stretch; }
   /* the punch strip sits at the foot of the result column, level with the bottom of the panel, and grows taller there */
   #form .result { display: flex; flex-direction: column; }
-  #form .result .punch { margin-top: auto; padding-top: 18px; }
+  /* a hairline over it, edge to edge like the sections on the left, so it reads as the column's foot and not as a gap */
+  #form .result .punch { margin: auto calc(-1 * var(--pad)) 0; padding: 16px var(--pad) 0; border-top: 1px solid var(--rule); }
+  #form .result .addrow { margin-bottom: 18px; }
   .strip .cell { height: 30px; }
   #hm { font-size: 76px; }
   .readout { margin-top: 12px; }
@@ -910,7 +917,7 @@ details.help li::marker { color: var(--ink-3); }
           <ul>
             <li><span id="helpTip"></span></li>
             <li>A dot or comma means decimal hours: 9.25 is 9:15. For clock minutes, type 915 or 9:15.</li>
-            <li>12 PM is noon and 12 AM is midnight.</li>
+            <li>12 PM is noon and 12 AM is midnight. Add a or p to pick one as you type: 845a, 517p.</li>
             <li>An end earlier than the start runs past midnight into the next day.</li>
             <li>Decimal hours are minutes ÷ 60, so 7:15 is 7.25 hours.</li>
           </ul>
@@ -925,6 +932,7 @@ details.help li::marker { color: var(--ink-3); }
           <h2>Punch clock</h2>
           <ul>
             <li>Punch in fills Start with the time now and keeps End on the clock until you punch out. Typing an end time yourself stops the clock.</li>
+            <li>While you are on the clock, the browser tab shows the hours so far, and Clear asks for a second tap.</li>
             <li>Add to day copies the shift into the timecard: the day you punched in, or today. A day that already has times asks first.</li>
           </ul>
           <h2>Weekly timecard</h2>
@@ -936,7 +944,7 @@ details.help li::marker { color: var(--ink-3); }
           <h2>Your data and offline</h2>
           <ul>
             <li>Everything is saved only in this browser. Safari can clear it after a week without a visit, unless the page is on your home screen.</li>
-            <li>Save backup keeps a file you can Restore. Move carries everything to another phone or computer by link or QR code.</li>
+            <li>Save backup keeps a file you can Restore. Move carries everything to another phone or computer by link or QR code. Your data shows when you last saved a backup.</li>
             <li>After the first visit the page opens with no signal. Per diem rates work offline once you have opened that tab.</li>
           </ul>
         </div>
@@ -1080,6 +1088,7 @@ details.help li::marker { color: var(--ink-3); }
           <ul>
             <li>M&amp;IE is the full daily rate on middle days and 75% on the day you leave and the day you return.</li>
             <li>If a meal was given to you (at a conference, say), tap it and its amount comes off that day. You always keep that day's incidentals, so a day never drops below that amount. Meals on a plane or a free hotel breakfast don't count.</li>
+            <li>Copy copies the total. Copy day by day copies one line for each day, ready to paste into an expense report.</li>
           </ul>
           <h2>Where the rates come from</h2>
           <ul>
@@ -1122,6 +1131,7 @@ details.help li::marker { color: var(--ink-3); }
           <ul>
             <li>Every Monday to Friday counts 8 working hours. Saturdays and Sundays count 0.</li>
             <li>A federal holiday is a paid day off, so it still counts 8 hours. It is marked on the calendar, not taken off the total.</li>
+            <li>The arrows beside the month step a month, and the ones beside the year step a year. On a keyboard, the left and right arrow keys step a month, and Shift with them steps a year.</li>
           </ul>
           <h2>Federal holidays</h2>
           <ul>
@@ -1735,11 +1745,15 @@ details.help li::marker { color: var(--ink-3); }
     const w = $('endIn') && $('endIn').closest('.well'); if (w) w.classList.toggle('live', live);
     const e = $('endInEcho'); if (e && live && e.textContent !== 'now') e.textContent = 'now';
     const lab = live ? 'Decimal hours so far' : 'Decimal hours worked'; if ($('resLabel').textContent !== lab) $('resLabel').textContent = lab;
-    // on the clock, the running hours also show in the browser tab, so they can be seen from another tab
-    const dec = $('dec').textContent, tt = !live ? TITLE : (dec !== '\u2014' ? dec + ' hrs on the clock' : 'On the clock') + ' \u00b7 Shift Hours';
+    title();
+  }
+  // the browser tab: on the clock, the running hours (so they can be seen from another tab, whichever view is open);
+  // else the name of the open view, which the view switch leaves in body[data-title]
+  const TITLE = document.title;
+  function title() {
+    const dec = $('dec').textContent, tt = !S.live ? document.body.dataset.title || TITLE : (dec !== '\u2014' ? dec + ' hrs on the clock' : 'On the clock') + ' \u00b7 Shift Hours';
     if (document.title !== tt) document.title = tt;
   }
-  const TITLE = document.title;
   // which day of the week a shift belongs to: the day it was punched in, else today
   const addDay = () => { const t = S.liveAt && Date.now() - S.liveAt < 36 * 3600e3 ? new Date(S.liveAt) : new Date(); return (t.getDay() + 6) % 7; };
   // the Add key names the day it will add to. Also run by the half-minute tick, so a page left open past midnight
@@ -1752,8 +1766,10 @@ details.help li::marker { color: var(--ink-3); }
   const tick = () => { nowMark(); tickLive(); addKey(); };
   let nowT = setInterval(tick, 30000);
   document.addEventListener('visibilitychange', () => {
-    // a hidden tab stops ticking, unless it is on the clock: its tab title carries the running hours
-    if (document.hidden) { clearInterval(nowT); flush(); if (S.live) nowT = setInterval(tick, 30000); } else { syncFromStorage(); tick(); clearInterval(nowT); nowT = setInterval(tick, 30000); }
+    // a hidden tab stops ticking, unless it is on the clock: its tab title carries the running hours. Those hidden ticks
+    // never save (the timer a render arms is dropped): a save from a tab nobody is looking at could land on top of
+    // a punch-out made in another tab a moment earlier. The end time is written when the tab shows again or closes
+    if (document.hidden) { clearInterval(nowT); flush(); if (S.live) nowT = setInterval(() => { tick(); clearTimeout(saveT); saveT = 0; }, 30000); } else { syncFromStorage(); tick(); save(); clearInterval(nowT); nowT = setInterval(tick, 30000); }
   });
   const seen = new Set(['startIn', 'endIn', 'bmin0', 'bmin1', 'bmin2', 'bs0', 'bs1', 'bs2', 'be0', 'be1', 'be2', ...[0, 1, 2, 3, 4, 5, 6].flatMap(i => Object.values(weekIds(i)))]);
   const idOf = k => k === 'start' ? 'startIn' : k === 'end' ? 'endIn' : /^b\d/.test(k) ? 'bmin' + k.slice(1) : k;
@@ -1913,7 +1929,7 @@ details.help li::marker { color: var(--ink-3); }
     if (e.key !== 'Enter' || !e.target.classList.contains('tin')) return;
     e.preventDefault();
     const all = [...row.querySelectorAll('.tin')], k = all.indexOf(e.target);
-    if (all[k + 1]) all[k + 1].focus(); else { e.target.blur(); foldWeekDay(i); }
+    if (all[k + 1]) { all[k + 1].focus(); all[k + 1].select(); } else { e.target.blur(); foldWeekDay(i); }
   });
   // tap a day to open it (one at a time); tap it again, or Done, to fold it
   $('wrows').addEventListener('click', e => {
@@ -2006,7 +2022,7 @@ details.help li::marker { color: var(--ink-3); }
   copier('copyDec', 'dec'); copier('copyHm', 'hm2'); copier('copyWeek', 'wDec');
 
   const hold = () => { held = true; clearTimeout(saveT); saveT = 0; };
-  window.__hours = { reapply, parse, toMin, roundMin, span, compute, computeDay, renderWeek, normalise, tickLive, flush, hold, get held() { return held; }, get S() { return S; } };
+  window.__hours = { reapply, parse, toMin, roundMin, span, compute, computeDay, renderWeek, normalise, tickLive, flush, hold, title, baseTitle: TITLE, get held() { return held; }, get S() { return S; } };
   // if saved state breaks the page, set it aside in KEY-backup (the Your data card offers it back) and start blank.
   // A copy already waiting there is never overwritten; when this one can't be set aside, nothing is saved over it
   try { build(); tickLive(); } catch (e) {
@@ -2324,7 +2340,7 @@ details.help li::marker { color: var(--ink-3); }
   };
 
   // ---- view switch ----
-  const viewSeg = $('viewSeg'), sub = document.querySelector('.wrap > header .sub'), subHr = sub ? sub.textContent : '', titleHr = document.title;
+  const viewSeg = $('viewSeg'), sub = document.querySelector('.wrap > header .sub'), subHr = sub ? sub.textContent : '', titleHr = (window.__hours && window.__hours.baseTitle) || document.title;
   function pill(seg) { const b = seg.querySelector('button[aria-pressed="true"], button[aria-selected="true"]'); if (!b || !b.offsetWidth) return; seg.style.setProperty('--px', b.offsetLeft + 'px'); seg.style.setProperty('--pw', b.offsetWidth + 'px'); seg.style.setProperty('--po', '1'); }
   let startV = 'hr'; // the view the page opened on: Back from another view returns there
   // keep: the view the page opens on (nothing stored); pop: Back or Forward chose it (history is already there)
@@ -2335,7 +2351,9 @@ details.help li::marker { color: var(--ink-3); }
     viewSeg.querySelectorAll('button').forEach(b => { const on = b.dataset.v === v; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
     if (sub) sub.textContent = v === 'pd' ? 'Hotel and meal rates for any U.S. city.' : v === 'mo' ? 'Working hours in every month, 8 a weekday.' : subHr;
     // the tab title (and history, bookmarks, a screen reader's page name) says which tool is open
-    document.title = v === 'pd' ? 'Per Diem Rates – Shift Hours' : v === 'mo' ? 'Working Hours by Month – Shift Hours' : titleHr;
+    // (while punched in, the hours script puts the running hours there instead: it reads the view's name from data-title)
+    document.title = document.body.dataset.title = v === 'pd' ? 'Per Diem Rates – Shift Hours' : v === 'mo' ? 'Working Hours by Month – Shift Hours' : titleHr;
+    try { window.__hours.title(); } catch (e) {}
     if (!keep) {
       try { localStorage.setItem(VKEY, v); } catch (e) {}
       // a #perdiem / #hours / #months link picked the first view; after a tap, the remembered view wins
@@ -2770,7 +2788,7 @@ details.help li::marker { color: var(--ink-3); }
     f.text().then(t => { const b = parse(t); if (!isBundle(b)) { msg('That file is not a Shift Hours backup.', true); return; } offer(b, 'file'); }, () => msg('Could not read that file.', true));
   });
   $('inYes').addEventListener('click', () => { if (pending) apply(pending); });
-  const dropHash = () => { try { if (/move=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch (e) {} };
+  const dropHash = () => { try { if (/move=/.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {} };
   $('inNo').addEventListener('click', () => { pending = null; $('inPanel').hidden = true; dropHash(); showKept(); });
 
   // ---- a kept copy: saved hours that broke the page at startup were set aside in KEPT. Offered back here
