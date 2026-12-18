@@ -2654,13 +2654,18 @@ details.help li::marker { color: var(--ink-3); }
   }
   function apply(b) {
     settle();
+    // all or nothing: if one part can't be written (storage full), the parts already written are put back
+    const keys = [HK, HK + 'x', PK, VK], was = keys.map(get);
     try {
       // a part the bundle does not carry (no per diem used on the other device) stays as it is here
       // the hours page's clock-change side copy (shift-hours-v1x) belongs to the hours being replaced
       if (b.hours) { localStorage.setItem(HK, JSON.stringify(b.hours)); localStorage.removeItem(HK + 'x'); }
       if (b.perdiem) localStorage.setItem(PK, JSON.stringify(b.perdiem));
       if (b.view === 'pd' || b.view === 'hr' || b.view === 'mo') localStorage.setItem(VK, b.view);
-    } catch (e) { msg('Could not save on this device.', true); return; }
+    } catch (e) {
+      keys.forEach((k, i) => { try { if (get(k) !== was[i]) { if (was[i] == null) localStorage.removeItem(k); else localStorage.setItem(k, was[i]); } } catch (x) {} });
+      msg('Nothing was changed: this browser would not save it (its storage is full or turned off).', true); return;
+    }
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     location.reload();
   }

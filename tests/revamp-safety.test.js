@@ -95,6 +95,23 @@ const lost = (was, now, skip = []) => { const a = leaves(was), b = leaves(now); 
     ok('1: no page errors on today\'s page', !A.errs.filter(e => !/old-/.test(e)).length, A.errs.join(' | ')); await A.ctx.close();
   }
 
+  // ---- 2: a restore is all or nothing ----
+  {
+    const A = await mk();
+    const mineH = { fmt: '12', nBreaks: 0, breakMode: 'min', round: 0, roundBreaks: 1, start: { v: '800', ap: 'am' }, end: { v: '400', ap: 'pm' }, live: false, liveAt: 0, outAt: 0, br: [blankBr(), blankBr(), blankBr()], week: [day('800', '400', ''), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', '')] };
+    const theirsH = JSON.parse(JSON.stringify(mineH)); theirsH.start.v = '615'; theirsH.week[2] = day('615', '245', '30');
+    const minePD = { sel: { t: 'z', z: '98101' }, ch: null, leave: '', back: '', given: {} }, theirPD = { sel: { t: 'p', st: 'WA', n: 'Seattle' }, ch: null, leave: '2026-11-09', back: '2026-11-12', given: {} };
+    const file = { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'shift-hours', v: 1, saved: '2026-12-01T10:00:00.000Z', hours: theirsH, perdiem: theirPD, view: 'hr' })) };
+    // the per diem part won't fit: nothing at all may change
+    await seed(A.p, { [HK]: mineH, [PK]: minePD }); await A.p.goto(base); await A.p.waitForTimeout(400);
+    await A.p.evaluate(PK => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === PK && /Seattle/.test(v)) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; }, PK);
+    await A.p.setInputFiles('#bkFile', file); await waitIn(A.p); await A.p.click('#inYes'); await A.p.waitForTimeout(400);
+    const half = await A.p.evaluate(([HK, PK]) => ({ h: JSON.parse(localStorage.getItem(HK)).start.v, p: JSON.parse(localStorage.getItem(PK)).sel.z, msg: document.getElementById('dataMsg').textContent }), [HK, PK]);
+    ok('2 a restore that can\'t be written in full changes nothing', half.h === '800' && half.p === '98101', JSON.stringify(half));
+    ok('2 and says so in plain words', /Nothing was changed/.test(half.msg), half.msg);
+    ok('2: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);
