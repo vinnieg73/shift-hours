@@ -529,7 +529,7 @@ details.help li::marker { color: var(--ink-3); }
 #pdView .fy { flex: none; display: inline-block; padding: 4px 7px; border: 1px solid var(--rule-strong); border-radius: 5px; background: var(--well); color: var(--ink-2); font: 500 13px/1 var(--mono); }
 #pdView .pdempty { margin-top: 10px; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
 #pdView .pdempty.err { color: var(--alert); }
-#pdView .pdempty button { display: block; margin-top: 10px; height: 40px; padding: 0 14px; border: 1px solid var(--rule-strong); border-radius: var(--rc); background: var(--raise); color: var(--ink-2); font: 500 13px var(--sans); box-shadow: 0 1px 0 var(--lip); }
+#pdView .pdempty button { display: block; margin-top: 10px; height: 44px; padding: 0 14px; border: 1px solid var(--rule-strong); border-radius: var(--rc); background: var(--raise); color: var(--ink-2); font: 500 13px var(--sans); box-shadow: 0 1px 0 var(--lip); }
 #pdView .place { margin-top: 10px; }
 #pdView .place b { display: block; font: 600 20px/1.2 var(--sans); letter-spacing: -.015em; color: var(--ink); overflow-wrap: anywhere; }
 #pdView .place span { display: block; margin-top: 3px; font-size: 13px; line-height: 1.4; color: var(--ink-3); }
@@ -2230,6 +2230,7 @@ details.help li::marker { color: var(--ink-3); }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { document.dispatchEvent(new Event('shift-hours-save-failed')); } };
 
   // ---- data (fetched the first time the view opens) ----
+  const offline = () => navigator.onLine === false;
   let D = null, loading = null, failed = false, cur = null; // cur = resolved item for S.sel
   function ensureData() {
     if (D || loading) return loading;
@@ -2244,6 +2245,8 @@ details.help li::marker { color: var(--ink-3); }
     }).catch(e => { console.error(e); failed = true; render(); }).finally(() => { loading = null; });
     return loading;
   }
+  // back online after a failed load: try again by itself while the view is open
+  window.addEventListener('online', () => { if (failed && !D && document.body.dataset.view === 'pd') ensureData(); });
   function restore() {
     const s = S.sel;
     if (!s) return null;
@@ -2320,7 +2323,7 @@ details.help li::marker { color: var(--ink-3); }
     if (!t) { hits = []; closeSug(); return; }
     if (!D) {
       hits = [];
-      sug.innerHTML = '<li class="info" role="presentation">' + (failed ? 'Rates didn’t load. Check your connection.' : 'Loading rates…') + '</li>';
+      sug.innerHTML = '<li class="info" role="presentation">' + (!failed ? 'Loading rates…' : offline() ? 'You’re offline, and the rates aren’t saved yet.' : 'Rates didn’t load. Check your connection.') + '</li>';
       sug.hidden = false; q.setAttribute('aria-expanded', 'true'); return;
     }
     hits = PDcore.search(t, 8); act = 0;
@@ -2369,7 +2372,10 @@ details.help li::marker { color: var(--ink-3); }
     const empty = $('pdEmpty'), box = $('pdRates');
     if (!D) {
       box.hidden = true; empty.hidden = false; empty.classList.toggle('err', failed);
-      empty.innerHTML = failed ? 'The rates didn’t load. Check your connection and try again.<button type="button" id="pdRetry">Try again</button>' : 'Loading rates…';
+      // name the remembered place, so a slow or failed load still says what it is for
+      const sl = S.sel, nm = !sl ? '' : sl.t === 'z' ? (/^\d{5}$/.test(sl.z) ? 'ZIP ' + sl.z : '') : typeof sl.n === 'string' && typeof sl.st === 'string' ? sl.n + ', ' + sl.st : '', fr = nm ? ' for ' + esc(nm) : '';
+      empty.innerHTML = !failed ? 'Loading the rates' + fr + '…'
+        : (offline() ? 'You’re offline, and the rates' + fr + ' aren’t saved on this device yet. They’ll load when you’re back online, and work offline after that.' : 'The rates' + fr + ' didn’t load. Check your connection and try again.') + '<button type="button" id="pdRetry">Try again</button>';
       if (failed) $('pdRetry').addEventListener('click', ensureData);
       return;
     }

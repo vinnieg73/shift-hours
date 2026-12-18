@@ -95,6 +95,31 @@ const NOW = new Date('2026-12-17T15:40:00'); // a Thursday in December, FY 2027
     await done(X, '5');
   }
 
+  // ---- 6: a slow or failed rate file still names the remembered place; offline says so; back online retries ----
+  {
+    let hold; const gate = new Promise(r => { hold = r; });
+    let X = await open(trip('CO', 'Denver'), { noWait: true, route: ctx => ctx.route('**/data/perdiem-fy*.json', async r => { await gate; await r.continue(); }) });
+    await X.p.waitForTimeout(150);
+    ok('while loading: names the place', (await T(X.p, '#pdEmpty')) === 'Loading the rates for Denver, CO…', await T(X.p, '#pdEmpty'));
+    hold(); await X.p.waitForFunction(() => !document.getElementById('pdRates').hidden, null, { timeout: 15000 });
+    ok('then the rates show', (await T(X.p, '#pdPlace')) === 'Denver, CO');
+    await done(X, '6 slow');
+    let fail = true;
+    X = await open(trip('CO', 'Denver'), { noWait: true, route: ctx => ctx.route('**/data/perdiem-fy*.json', r => fail ? r.abort() : r.continue()) });
+    await X.p.waitForFunction(() => document.getElementById('pdEmpty').classList.contains('err'), null, { timeout: 15000 });
+    ok('failed online: names the place and asks to check the connection', /^The rates for Denver, CO didn’t load\. Check your connection/.test(await T(X.p, '#pdEmpty')), await T(X.p, '#pdEmpty'));
+    const bh = await X.p.$eval('#pdRetry', e => e.getBoundingClientRect().height);
+    ok('Try again is a 44px key', bh >= 44, bh);
+    // offline: the browser says so, and coming back online loads the rates without a tap
+    await X.ctx.setOffline(true); await X.p.evaluate(() => document.getElementById('pdRetry').click());
+    await X.p.waitForFunction(() => /offline/.test(document.getElementById('pdEmpty').textContent), null, { timeout: 15000 }).catch(() => {});
+    ok('offline: says the rates are not saved on this device yet', /You’re offline, and the rates for Denver, CO aren’t saved on this device yet/.test(await T(X.p, '#pdEmpty')), await T(X.p, '#pdEmpty'));
+    fail = false; await X.ctx.setOffline(false);
+    await X.p.waitForFunction(() => !document.getElementById('pdRates').hidden, null, { timeout: 15000 }).catch(() => {});
+    ok('back online: the rates load by themselves', (await T(X.p, '#pdPlace')) === 'Denver, CO', await T(X.p, '#pdEmpty'));
+    await done(X, '6 failed');
+  }
+
   await b.close();
   console.log(R.join('\n')); const f = R.filter(x => x.startsWith('FAIL')).length; console.log(f ? 'FAILS: ' + f : 'ALL PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.log(R.join('\n')); console.log('CRASH', e); process.exit(2); });
