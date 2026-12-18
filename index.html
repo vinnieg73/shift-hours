@@ -2707,9 +2707,15 @@ details.help li::marker { color: var(--ink-3); }
     if (window.CompressionStream) { try { bytes = await pipe(bytes, CompressionStream, 'deflate'); tag = 'z'; } catch (e) {} }
     return tag + b64u(bytes);
   }
+  // a link inflates to 1 MB at most (a full week is a few KB), so a made-up link can't fill the memory and stop the tab
+  async function inflate(bytes) {
+    const r = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader(), parts = [];
+    for (let n = 0; ;) { const { done, value } = await r.read(); if (done) break; if ((n += value.length) > 1e6) { r.cancel().catch(() => {}); throw new Error('too big'); } parts.push(value); }
+    return new Uint8Array(await new Blob(parts).arrayBuffer());
+  }
   async function decode(p) {
     let bytes = unb64u(p.slice(1));
-    if (p[0] === 'z') { if (!window.DecompressionStream) throw new Error('This browser cannot open move links; save a backup file instead.'); bytes = await pipe(bytes, DecompressionStream, 'deflate'); }
+    if (p[0] === 'z') { if (!window.DecompressionStream) throw new Error('This browser cannot open move links; save a backup file instead.'); bytes = await inflate(bytes); }
     return JSON.parse(new TextDecoder().decode(bytes));
   }
   const moveUrl = payload => location.origin + location.pathname + '#move=' + payload;

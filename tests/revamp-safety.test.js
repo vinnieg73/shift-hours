@@ -211,6 +211,66 @@ const lost = (was, now, skip = []) => { const a = leaves(was), b = leaves(now); 
     ok('5: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
   }
 
+  // ---- 6: hostile and broken input: never a crash, never a half restore, always plain words ----
+  {
+    const A = await mk();
+    const H0 = { fmt: '12', nBreaks: 0, breakMode: 'min', round: 0, roundBreaks: 1, start: { v: '800', ap: 'am' }, end: { v: '400', ap: 'pm' }, live: false, liveAt: 0, outAt: 0, br: [blankBr(), blankBr(), blankBr()], week: [day('800', '400', ''), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', '')] };
+    await seed(A.p, { [HK]: H0 }); await A.p.goto(base); await A.p.waitForTimeout(300);
+    const before = await A.p.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
+    // normalise always gives the full shape back
+    const norm = await A.p.evaluate(() => {
+      const N = window.__hours.normalise, bad = [];
+      let deep = {}; const top = deep; for (let i = 0; i < 3000; i++) { deep.a = {}; deep = deep.a; }
+      const cases = [null, 1, 'x', [], { week: 'x' }, { week: [null, 1, 'a', [], { s: 5, e: { v: { x: 1 } }, adj: '1e9' }] }, { start: { v: 'x'.repeat(1e6) } }, JSON.parse('{"__proto__":{"fmt":"24"},"week":[]}'), { br: { length: 3 } }, { nBreaks: 1e308, round: '15' }, { liveAt: 'abc', live: true }, { outAt: Infinity, liveAt: -5 }, JSON.parse('{"live":true,"liveAt":1e400,"outAt":1e300}'), { week: Array(1e5).fill({}) }, { fmt: { toString: 1 } }, top];
+      cases.forEach((c, i) => { try { const n = N(c); if (!(n.week.length === 7 && n.br.length === 3 && typeof n.start.v === 'string' && n.week.every(d => typeof d.s.v === 'string' && Number.isFinite(d.adj)) && [0, 1, 2, 3].includes(n.nBreaks) && !isNaN(new Date(n.liveAt)) && !isNaN(new Date(n.outAt)) && (n.live === false || n.liveAt > 0))) bad.push(i); } catch (e) { bad.push(i + ' threw ' + e.message); } });
+      return bad;
+    });
+    ok('6 normalise gives the full saved shape back for every broken input', !norm.length, norm.join(', '));
+    // broken move links are refused with words, and a made-up link that inflates to 50 MB is stopped early
+    const links = await A.p.evaluate(async () => {
+      const D = window.__backup.decode, out = [];
+      const z = async txt => { const zs = new Uint8Array(await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer()); let t = ''; zs.forEach(x => { t += String.fromCharCode(x); }); return 'z' + btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+      // a well-formed bundle padded to 2 MB: a real week is a few KB, so this is made up
+      const bomb = await z(JSON.stringify({ app: 'shift-hours', v: 1, hours: { start: { v: ' '.repeat(2e6) } } }));
+      for (const p of ['z', 'zA', 'zAAAA', 'j', 'jxyz', 'x123', 'z' + 'A'.repeat(5000), bomb]) {
+        const t0 = performance.now(); let r;
+        try { await D(p); r = 'decoded'; } catch (e) { r = 'refused'; }
+        out.push([p.slice(0, 6), r, Math.round(performance.now() - t0)]);
+      }
+      return out;
+    });
+    ok('6 every broken move link is refused', links.slice(0, 7).every(l => l[1] === 'refused'), JSON.stringify(links));
+    ok('6 a made-up link that inflates past 1 MB is refused (it could fill the memory)', links[7][1] === 'refused', JSON.stringify(links[7]));
+    await A.p.goto(base + '#move=zAAAA'); await A.p.waitForTimeout(400);
+    ok('6 and the page says so in words', /damaged/.test(await T(A.p, '#dataMsg')) && !/move=/.test(await A.p.evaluate(() => location.href)), await T(A.p, '#dataMsg'));
+    // broken and hostile backup files
+    const files = {
+      'not JSON': 'hello', 'empty': '', 'deep nesting': '{"app":"shift-hours","hours":' + '['.repeat(20000),
+      'hours as a list': '{"app":"shift-hours","hours":[]}',
+      'odd per diem': '{"app":"shift-hours","perdiem":{"sel":{"t":"p","n":{"a":1},"st":"' + 'W'.repeat(100000) + '"}}}'
+    };
+    const seen = {};
+    for (const [k, t] of Object.entries(files)) {
+      await A.p.evaluate(() => { document.getElementById('dataMsg').hidden = true; document.getElementById('inPanel').hidden = true; });
+      await A.p.setInputFiles('#bkFile', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(t) }); await A.p.waitForTimeout(300);
+      seen[k] = await A.p.evaluate(() => ({ msg: document.getElementById('dataMsg').hidden ? '' : document.getElementById('dataMsg').textContent, ask: document.getElementById('inPanel').hidden ? '' : document.getElementById('inText').textContent, wide: document.scrollingElement.scrollWidth > innerWidth }));
+    }
+    ok('6 a file that is not a backup is refused in words', ['not JSON', 'empty', 'deep nesting'].every(k => seen[k].msg === 'That file is not a Shift Hours backup.' && !seen[k].ask), JSON.stringify(seen).slice(0, 300));
+    ok('6 an odd per diem place reads as words and the page does not widen', /^A backup file is ready: per diem for \?, W{60}\. /.test(seen['odd per diem'].ask) && !seen['odd per diem'].wide, seen['odd per diem'].ask.slice(0, 120));
+    // a 5 MB backup that does not fit: nothing changes
+    await A.p.evaluate(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (v.length > 4e6) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; });
+    await A.p.setInputFiles('#bkFile', { name: 'big.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'shift-hours', v: 1, hours: { start: { v: 'x'.repeat(5e6) }, week: [] }, perdiem: { sel: { t: 'z', z: '10001' } } })) });
+    await waitIn(A.p); await A.p.click('#inYes'); await A.p.waitForTimeout(300);
+    const after = await A.p.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
+    ok('6 a 5 MB backup that does not fit changes nothing and says so', after === before && /Nothing was changed/.test(await T(A.p, '#dataMsg')), (after === before) + ' ' + await T(A.p, '#dataMsg'));
+    // stored junk that is not saved hours opens blank, not with the example 9:00 to 5:30 as real times
+    for (const junk of ['"text"', '5', '[]']) {
+      await seed(A.p, { [HK]: junk }); await A.p.goto(base); await A.p.waitForTimeout(300);
+      ok('6 stored ' + junk + ' opens blank', (await A.p.inputValue('#startIn')) === '' && (await A.p.inputValue('#endIn')) === '', await A.p.inputValue('#startIn'));
+    }
+    ok('6: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);
