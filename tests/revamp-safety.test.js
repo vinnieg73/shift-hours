@@ -1,0 +1,101 @@
+// Offline and backup safety (revamp 2026-12-18): saved data from every earlier page, backups and move links, failures said in words.
+// usage: node tests/revamp-safety.test.js <base> <w> <h> <mobile 0/1> <scheme>
+// Block 1 runs the page's own earlier versions (git show <commit>:index.html), so it needs the full clone.
+const { chromium } = require('playwright');
+const { execFileSync } = require('child_process');
+const path = require('path');
+const [base = 'http://127.0.0.1:8855/', w = '402', h = '874', mobile = '1', scheme = 'light'] = process.argv.slice(2);
+const R = []; const ok = (n, c, i) => R.push((c ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? '  [' + i + ']' : ''));
+const HK = 'shift-hours-v1', PK = 'shift-hours-perdiem-v1', VK = 'shift-hours-view';
+const repo = path.join(__dirname, '..');
+const oldPage = c => execFileSync('git', ['show', c + ':index.html'], { cwd: repo, maxBuffer: 1 << 24 }).toString();
+const blankBr = () => ({ min: '', s: { v: '', ap: 'pm' }, e: { v: '', ap: 'pm' } });
+const day = (s, e, brk, sap = 'am', eap = 'pm') => ({ s: { v: s, ap: sap }, e: { v: e, ap: eap }, brk });
+// every leaf of a stored object, as "path=value", to check that nothing an earlier page saved is lost
+const leaves = (o, p = '', out = {}) => { if (o && typeof o === 'object') Object.keys(o).forEach(k => leaves(o[k], p ? p + '.' + k : k, out)); else out[p] = o; return out; };
+const lost = (was, now, skip = []) => { const a = leaves(was), b = leaves(now); return Object.keys(a).filter(k => !skip.some(s => k === s || k.startsWith(s + '.')) && !(a[k] == null && (b[k] === '' || b[k] === undefined)) && String(a[k]) !== String(b[k])).map(k => k + ': ' + a[k] + ' -> ' + b[k]); };
+
+(async () => {
+  const b = await chromium.launch();
+  const mk = async (o = {}) => {
+    const ctx = await b.newContext({ viewport: { width: o.w || +w, height: +h }, isMobile: mobile === '1', hasTouch: mobile === '1', colorScheme: scheme, serviceWorkers: o.sw ? 'allow' : 'block', acceptDownloads: true });
+    await ctx.route(/\/blank\.html$/, r => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>blank</title>' }));
+    await ctx.route('**/beacon.min.js', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+    const p = await ctx.newPage(); const errs = [];
+    const watch = pg => { pg.on('pageerror', e => errs.push('pageerror ' + e.message)); pg.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_INTERNET_DISCONNECTED/.test(m.text())) errs.push('console ' + m.text()); }); };
+    watch(p); ctx.on('page', watch);
+    return { ctx, p, errs };
+  };
+  const T = (p, sel) => p.$eval(sel, e => e.textContent.trim());
+  const stored = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem(k)), k);
+  // seeds from an empty page of the same origin, so no page is open to write its own state over the seed
+  const seed = async (p, kv) => { await p.goto(base + 'blank.html'); await p.evaluate(kv => { localStorage.clear(); Object.entries(kv).forEach(([k, v]) => localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v))); }, kv); };
+  const waitIn = p => p.waitForFunction(() => !document.getElementById('inPanel').hidden, null, { timeout: 8000 });
+  const replace = async p => { await waitIn(p); await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.click('#inYes')]); await p.waitForTimeout(400); };
+
+  // ---- 1: what every earlier page saved still opens, restores and moves with nothing lost ----
+  {
+    const A = await mk(); const old = {};
+    // each old page is served from the same origin (so it shares this storage) under its own name
+    await A.ctx.route(/\/old-[0-9a-f]+\.html$/, r => { const c = /old-([0-9a-f]+)\.html/.exec(r.request().url())[1]; r.fulfill({ status: 200, contentType: 'text/html', body: old[c] || (old[c] = oldPage(c)) }); });
+    const now = Date.now();
+    const pd = { sel: { t: 'p', st: 'WA', n: 'Seattle' }, ch: null, leave: '2026-11-09', back: '2026-11-12', given: { '2026-11-10': ['B'] } };
+    const eras = [
+      // commit, what it was, the state as that page would have it, fields that change on purpose
+      ['19775d9', 'first page, no week, dots meant 9:30', { fmt: '12', nBreaks: 1, breakMode: 'time', round: 15, roundBreaks: 0, start: { v: '9.30', ap: 'am' }, end: { v: '5.45', ap: 'pm' }, br: [{ min: '30', s: { v: '12.15', ap: 'pm' }, e: { v: '1245', ap: 'pm' } }, blankBr(), blankBr()] }, { 'start.v': '9:30', 'end.v': '5:45', 'br.0.s.v': '12:15' }],
+      ['ac28313', '24-hour, no week', { fmt: '24', nBreaks: 2, breakMode: 'min', round: 6, roundBreaks: 1, start: { v: '07.05', ap: 'am' }, end: { v: '1730', ap: 'pm' }, br: [{ min: '20', s: { v: '1200', ap: 'pm' }, e: { v: '1230', ap: 'pm' } }, { min: '10', s: { v: '', ap: 'pm' }, e: { v: '', ap: 'pm' } }, blankBr()] }, { 'start.v': '07:05' }],
+      ['d70ac9c', 'decimal input and the week', { fmt: '12', nBreaks: 1, breakMode: 'min', round: 5, roundBreaks: 1, start: { v: '9.5', ap: 'am' }, end: { v: '6', ap: 'pm' }, br: [{ min: '45', s: { v: '1200', ap: 'pm' }, e: { v: '1230', ap: 'pm' } }, blankBr(), blankBr()], week: [day('700', '330', '30'), day('6.75', '3.25', ''), day('', '', ''), day('845', '517', '15'), day('', '', ''), day('', '', ''), day('900', '100', '')] }, {}],
+      ['a87b8fc', 'live punch', { fmt: '12', nBreaks: 0, breakMode: 'min', round: 0, roundBreaks: 1, start: { v: '845', ap: 'am' }, end: { v: '1000', ap: 'am' }, br: [blankBr(), blankBr(), blankBr()], week: [day('700', '330', '30'), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', '')], live: true, liveAt: now - 2 * 3600e3 }, { 'end.v': null, 'end.ap': null }],
+      ['80f221d', 'clock-change fields', { fmt: '24', nBreaks: 3, breakMode: 'time', round: 0, roundBreaks: 1, start: { v: '2200', ap: 'pm' }, end: { v: '0630', ap: 'am' }, br: [{ min: '', s: { v: '0100', ap: 'am' }, e: { v: '0130', ap: 'am' } }, { min: '', s: { v: '0300', ap: 'am' }, e: { v: '0315', ap: 'am' } }, { min: '', s: { v: '0500', ap: 'am' }, e: { v: '0510', ap: 'am' } }], week: [day('2200', '0630', '30', 'pm', 'am'), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', '')], live: false, liveAt: now - 9 * 3600e3, outAt: now - 3600e3 }, {}],
+      ['30f88ae', 'first backup and move code', { fmt: '12', nBreaks: 2, breakMode: 'min', round: 0, roundBreaks: 1, start: { v: '700', ap: 'am' }, end: { v: '330', ap: 'pm' }, br: [{ min: '30', s: { v: '1200', ap: 'pm' }, e: { v: '1230', ap: 'pm' } }, { min: '15', s: { v: '', ap: 'pm' }, e: { v: '', ap: 'pm' } }, blankBr()], week: [day('', '', ''), day('700', '330', '30'), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', ''), day('1000', '200', '')], live: false, liveAt: 0 }, {}],
+      ['2fae50d', 'side key for clock changes', { fmt: '12', nBreaks: 0, breakMode: 'min', round: 6, roundBreaks: 1, start: { v: '1000', ap: 'pm' }, end: { v: '630', ap: 'am' }, br: [blankBr(), blankBr(), blankBr()], week: [day('1000', '630', '', 'pm', 'am'), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', '')], live: false, liveAt: now - 9 * 3600e3, outAt: now - 3600e3 }, {}],
+      ['d03a752', 'last page before the revamp', { fmt: '12', nBreaks: 1, breakMode: 'min', round: 15, roundBreaks: 0, start: { v: '', ap: 'am' }, end: { v: '', ap: 'pm' }, br: [{ min: '30', s: { v: '', ap: 'pm' }, e: { v: '', ap: 'pm' } }, blankBr(), blankBr()], week: [day('700', '330', '30'), day('730', '415', '45'), day('', '', ''), day('', '', ''), day('', '', ''), day('600', '200', ''), day('', '', '')], live: false, liveAt: 0, outAt: 0 }, {}]
+    ];
+    eras.find(e => e[0] === 'd03a752')[2].week[1].adj = -60; eras.find(e => e[0] === '80f221d')[2].week[0].adj = 60; eras.find(e => e[0] === '2fae50d')[2].week[0].adj = 60;
+    for (const [c, what, state, changed] of eras.filter(e => !process.env.ERA || e[0] === process.env.ERA)) {
+      // the earlier page reads this state and saves it in its own shape
+      await seed(A.p, { [HK]: state, [PK]: pd, [VK]: 'hr' });
+      await A.p.goto(base + 'old-' + c + '.html'); await A.p.waitForTimeout(700);
+      await A.p.evaluate(() => dispatchEvent(new Event('pagehide')));
+      const theirs = await stored(A.p, HK);
+      const skip = Object.keys(changed);
+      // and today's page opens it
+      await A.p.goto(base); await A.p.waitForTimeout(400);
+      const S = await A.p.evaluate(() => JSON.parse(JSON.stringify(window.__hours.S)));
+      const miss = lost(theirs, S, skip), moved = skip.filter(k => changed[k] != null && leaves(S)[k] !== changed[k]);
+      ok('1 ' + c + ' (' + what + '): today\'s page opens its save with nothing lost', theirs && !miss.length && !moved.length, miss.concat(moved.map(k => k + ' is ' + leaves(S)[k])).join('; ') || Object.keys(leaves(theirs)).length + ' fields');
+      // the earlier page's backup file and move link (pages from 30f88ae on have them)
+      const hasBk = await A.p.goto(base + 'old-' + c + '.html').then(() => A.p.waitForTimeout(500)).then(() => A.p.evaluate(() => !!window.__backup));
+      if (!hasBk) continue;
+      const made = await A.p.evaluate(async () => { const b = window.__backup.bundle(); return { file: JSON.stringify(b, null, 1), link: await window.__backup.encode(b), hours: b.hours }; });
+      for (const how of ['file', 'link']) {
+        await seed(A.p, { [HK]: eras[2][2] }); await A.p.goto(base); await A.p.waitForTimeout(300);
+        if (how === 'file') await A.p.setInputFiles('#bkFile', { name: 'old.json', mimeType: 'application/json', buffer: Buffer.from(made.file) });
+        else await A.p.goto(base + '#move=' + made.link);
+        await replace(A.p);
+        const S2 = await A.p.evaluate(() => JSON.parse(JSON.stringify(window.__hours.S))), P2 = await stored(A.p, PK);
+        // the 80f221d page left the punch moments out of a link when not punched in (fixed in 27a85f0)
+        const miss2 = lost(made.hours, S2, skip.concat(how === 'link' && c === '80f221d' ? ['liveAt', 'outAt'] : [])).concat(lost(pd, P2));
+        ok('1 ' + c + ': its ' + (how === 'file' ? 'backup file' : 'move link') + ' restores with nothing lost', !miss2.length, miss2.join('; '));
+      }
+    }
+    // a backup made today restores to the very same state, and so does a move link
+    await seed(A.p, { [HK]: eras.find(e => e[0] === '80f221d')[2], [PK]: pd, [VK]: 'mo' }); await A.p.goto(base); await A.p.waitForTimeout(400);
+    // compared as the page reads them: the link leaves out empty per diem fields, which read back the same
+    const read = () => ({ S: JSON.parse(JSON.stringify(window.__hours.S)), P: JSON.parse(JSON.stringify(window.__perdiem.S)), V: localStorage.getItem('shift-hours-view') });
+    const mine = await A.p.evaluate(async read => { const b = window.__backup.bundle(); return { b, link: await window.__backup.encode(b), now: eval('(' + read + ')')() }; }, read.toString());
+    for (const how of ['file', 'link']) {
+      await seed(A.p, {}); await A.p.goto(base); await A.p.waitForTimeout(300);
+      if (how === 'file') await A.p.setInputFiles('#bkFile', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(mine.b, null, 1)) });
+      else await A.p.goto(base + '#move=' + mine.link);
+      await replace(A.p);
+      const again = await A.p.evaluate(read => eval('(' + read + ')')(), read.toString());
+      ok('1 today\'s ' + how + ' round-trips: same hours, same per diem, same view', JSON.stringify(again) === JSON.stringify(mine.now) && again.V === 'mo', JSON.stringify(lost(mine.now, again).concat(lost(again, mine.now))));
+    }
+    ok('1: no page errors on today\'s page', !A.errs.filter(e => !/old-/.test(e)).length, A.errs.join(' | ')); await A.ctx.close();
+  }
+
+  await b.close();
+  console.log(R.join('\n'));
+  process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);
+})().catch(e => { console.log(R.join('\n')); console.log('CRASH ' + (e && e.stack || e)); process.exit(1); });
