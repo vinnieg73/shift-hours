@@ -310,6 +310,25 @@ function genCase() {
     noErr('14', A); await A.ctx.close();
   }
 
+  // ---- 13: on the clock, Clear takes a second tap, so a stray tap can't lose the punch-in time ----
+  for (const vw of [+w, 320]) {
+    const A = await mk({ [HK]: hours() }, { clock: new Date('2026-12-17T08:45:00'), w: vw });
+    await A.p.goto(base); await A.p.waitForTimeout(200);
+    await tap(A.p, '#punch'); await A.p.clock.runFor(60 * 60e3);
+    await tap(A.p, '#clear'); await A.p.waitForTimeout(50);
+    ok(vw + 'px: one tap on Clear while punched in asks first', (await T(A.p, '#clear')) === 'Tap again to clear' && (await V(A.p, '#startIn')) === '845' && (await T(A.p, '#punch')) === 'Punch out', await T(A.p, '#clear'));
+    const fit = await A.p.evaluate(() => { const r = document.querySelector('#form .result .rhead'), c = document.getElementById('clear').getBoundingClientRect(), f = document.querySelector('#form .result').getBoundingClientRect(); return c.right <= f.right && document.documentElement.scrollWidth <= innerWidth && r.scrollWidth <= r.clientWidth; });
+    ok(vw + 'px: the question fits beside the label', fit);
+    await A.p.clock.runFor(3500); await A.p.waitForTimeout(50);
+    ok(vw + 'px: it times out back to Clear, still on the clock', (await T(A.p, '#clear')) === 'Clear' && (await T(A.p, '#punch')) === 'Punch out');
+    await tap(A.p, '#clear'); await tap(A.p, '#clear'); await A.p.waitForTimeout(50);
+    ok(vw + 'px: two taps clear and stop the clock', (await V(A.p, '#startIn')) === '' && (await T(A.p, '#punch')) === 'Punch in' && (await T(A.p, '#clear')) === 'Clear');
+    // off the clock one tap still clears
+    await A.p.fill('#startIn', '900'); await tap(A.p, '#clear'); await A.p.waitForTimeout(50);
+    ok(vw + 'px: off the clock one tap clears', (await V(A.p, '#startIn')) === '');
+    noErr('13 ' + vw, A); await A.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);

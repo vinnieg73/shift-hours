@@ -702,6 +702,7 @@ details.help li::marker { color: var(--ink-3); }
   :root { --lab: 44px; --pad: 10px; }
   #hm { font-size: 52px; }
   .copy { min-width: 76px; padding: 0 10px; }
+  #clear { padding: 0 8px; } /* "Tap again to clear" beside "Decimal hours so far" */
   .seg.ap button { width: 42px; }
   .tin { font-size: 22px; }
   .well { padding: 0 6px 0 10px; }
@@ -1828,6 +1829,10 @@ details.help li::marker { color: var(--ink-3); }
     openDay = -1; build();
   });
   $('clear').addEventListener('click', () => {
+    // on the clock, Clear would also lose the punch-in time, so it takes a second tap (like Clear week)
+    const b = $('clear');
+    if (S.live && !b.dataset.arm) { b.dataset.arm = '1'; b.textContent = 'Tap again to clear'; clearTimeout(b._t); b._t = setTimeout(() => { delete b.dataset.arm; b.textContent = 'Clear'; }, 3000); return; }
+    clearTimeout(b._t); delete b.dataset.arm; b.textContent = 'Clear';
     S.start.v = ''; S.end.v = ''; S.start.ap = 'am'; S.end.ap = 'pm';
     S.br.forEach(b => { b.min = ''; b.s.v = ''; b.e.v = ''; });
     S.live = false; S.liveAt = 0; S.outAt = 0; liveNote = '';
