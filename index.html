@@ -697,7 +697,9 @@ details.help li::marker { color: var(--ink-3); }
   .hmu { display: none; }
   /* the calculator's keys are thumb-sized on a phone: 44px, like the AM/PM and break keys beside them */
   #form .key, #form .copy, #form .ghost { height: 44px; }
-  .helpkey { width: 44px; height: 44px; }
+  /* 44px targets on phones: 12/24 and Help in the header, Settings' choices, the timecard's keys */
+  .fmtbox .seg button, .settings .srow > .seg button, .wdone, .card.week .whead .ghost, .wrow.m-add .wsum { height: 44px; }
+  .helpkey { width: 46px; height: 46px; }
   .settings .srow > .seg { flex: 1 1 100%; }
   /* timecard: AM/PM is one key that flips when tapped */
   .wrow .seg.ap button[aria-pressed="false"] { display: none; }

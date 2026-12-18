@@ -179,6 +179,16 @@ const NOW = new Date('2026-12-17T15:40:00');
     await N.ctx.close();
   }
 
+  // ---- 9: on phones, the header, Settings and timecard keys are 44px targets ----
+  if (mobile === '1') {
+    const X = await mk({ [HK]: hours([wk('700', '330', '30'), blank(), blank(), { s: d('645', 'am'), e: d('', 'pm'), brk: '', adj: 0 }, blank(), blank(), blank()], { nBreaks: 1 }) });
+    await X.p.goto(base); await X.p.waitForTimeout(200);
+    await tap(X.p, '#settingsDisc > summary'); await X.p.waitForTimeout(100);
+    const small = await X.p.evaluate(() => [...document.querySelectorAll('.fmtbox .seg button, #helpKey, .settings .srow:not([hidden]) > .seg button, #wdone3, #clearWeek, .wrow.m-add .wsum')].filter(e => e.offsetHeight && e.offsetHeight < 44).map(e => (e.id || e.textContent.trim()) + ' ' + e.offsetHeight));
+    ok('no key under 44px tall among them', !small.length, small.join(', '));
+    ok('9: no page errors', !X.errs.length, X.errs.join(' | ')); await X.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);
