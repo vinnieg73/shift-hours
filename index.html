@@ -1814,7 +1814,8 @@ details.help li::marker { color: var(--ink-3); }
     const i = addDay(), D = S.week[i];
     const filled = [D.s.v, D.e.v, D.brk].some(v => String(v || '').trim());
     if (filled && !b.dataset.arm) {
-      b.dataset.arm = '1'; b.textContent = 'Replace ' + DAYS[i] + '?';
+      // a second tap while it still says "Added" asks too: drop the check, or the key keeps it and never resets
+      b.classList.remove('ok'); b.dataset.arm = '1'; b.textContent = 'Replace ' + DAYS[i] + '?';
       clearTimeout(b._t); b._t = setTimeout(() => { delete b.dataset.arm; update(); }, 3000);
       return;
     }

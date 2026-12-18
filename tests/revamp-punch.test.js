@@ -195,6 +195,22 @@ function genCase() {
     noErr('6', A); await A.ctx.close();
   }
 
+  // ---- 7: tapping Add again while it still says "Added" asks to replace, then goes back to "Add to Thu" ----
+  {
+    const A = await mk({ [HK]: hours({ start: { v: '900', ap: 'am' }, end: { v: '500', ap: 'pm' } }) }, { clock: new Date('2026-12-17T17:05:00') });
+    await A.p.goto(base); await A.p.waitForTimeout(200);
+    await tap(A.p, '#addWeek'); await A.p.waitForTimeout(50);
+    ok('first tap: Added to Thu', (await T(A.p, '#addWeek')) === 'Added to Thu · 8.00', await T(A.p, '#addWeek'));
+    await A.p.clock.runFor(500);
+    await tap(A.p, '#addWeek'); await A.p.waitForTimeout(50);
+    const armed = await A.p.$eval('#addWeek', e => ({ t: e.textContent, ok: e.classList.contains('ok'), arm: !!e.dataset.arm }));
+    ok('a quick second tap asks Replace Thu?, without the Added check', armed.t === 'Replace Thu?' && !armed.ok && armed.arm, JSON.stringify(armed));
+    await A.p.clock.runFor(3500); await A.p.waitForTimeout(50);
+    const after = await A.p.$eval('#addWeek', e => ({ t: e.textContent, ok: e.classList.contains('ok') }));
+    ok('and when the question times out the key is Add to Thu again', after.t === 'Add to Thu' && !after.ok, JSON.stringify(after));
+    noErr('7', A); await A.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);
