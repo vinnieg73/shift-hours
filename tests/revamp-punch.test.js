@@ -283,6 +283,17 @@ function genCase() {
     noErr('11', A); await A.ctx.close();
   }
 
+  // ---- 12: the keyboard's Enter key says Next while a box follows and Done on the last one ----
+  {
+    const A = await mk({ [HK]: hours() });
+    await A.p.goto(base); await A.p.waitForTimeout(200);
+    const hints = () => A.p.$$eval('#form .tin', l => l.map(e => e.id + '=' + e.getAttribute('enterkeyhint')).join(' '));
+    ok('no breaks: Start next, End done', (await hints()) === 'startIn=next endIn=done', await hints());
+    await A.p.evaluate(() => document.querySelector('#breakCount button[data-n="2"]').click());
+    ok('two breaks: only the last break box says done', (await hints()) === 'startIn=next endIn=next bmin0=next bmin1=done', await hints());
+    noErr('12', A); await A.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);

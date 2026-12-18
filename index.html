@@ -1416,6 +1416,8 @@ details.help li::marker { color: var(--ink-3); }
     press('#breakMode button', 'm', S.breakMode);
     press('#roundSeg button', 'r', S.round);
     press('#roundBreakSeg button', 'rb', S.roundBreaks);
+    // the phone keyboard's Enter key says Next while another box follows, Done on the last one (Enter there closes the keyboard)
+    { const all = [...$('form').querySelectorAll('.tin')]; all.forEach((x, i) => x.setAttribute('enterkeyhint', i < all.length - 1 ? 'next' : 'done')); }
     $('breakMode').closest('.srow').hidden = !S.nBreaks;
     $('roundBreakSeg').closest('.srow').hidden = !S.round || !S.nBreaks;
     buildWeek();
