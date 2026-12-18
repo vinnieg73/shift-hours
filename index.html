@@ -1168,6 +1168,15 @@ details.help li::marker { color: var(--ink-3); }
     if (S.fmt === '24') f.v = String(h).padStart(2, '0') + mm; else { f.v = ((h % 12) || 12) + mm; f.ap = h < 12 ? 'am' : 'pm'; }
     moved.delete(f);
   }
+  // "845a", "5:17 pm", a pasted "8:45 AM": a trailing am or pm picks the half of the day, so the time
+  // without it is what is kept (in 24-hour mode it becomes the 24-hour time). null when there is none
+  function apSplit(s, fmt) {
+    const m = String(s).match(/^\s*(\d[\d:.,]*?)\s*([ap])\.?\s*(m\.?)?\s*$/i); if (!m) return null;
+    const ap = m[2].toLowerCase() + 'm';
+    if (fmt === '12') return { v: m[1], ap };
+    const p = parse(m[1], '12'); if (!p || p.err) return null;
+    const t = toMin(p, ap, '12'); return { v: String(Math.floor(t / 60)).padStart(2, '0') + String(t % 60).padStart(2, '0'), ap };
+  }
   const clockOf = f => { const p = parse(f.v, S.fmt); return p && !p.err ? clock(toMin(p, f.ap, S.fmt), S.fmt) : ''; };
   // the end of a full day: 24:00, not 0:00
   const endClock = (min, fmt, full) => full ? (fmt === '24' ? '24:00' : '12:00 AM (next day)') : clock(min, fmt);
@@ -1334,8 +1343,14 @@ details.help li::marker { color: var(--ink-3); }
     inp.className = 'tin'; inp.id = id; inp.type = 'text'; inp.inputMode = 'decimal'; inp.setAttribute('enterkeyhint', 'next');
     if (descId) inp.setAttribute('aria-describedby', descId);
     inp.placeholder = S.fmt === '24' ? '1730' : '915'; inp.value = f.v; inp.setAttribute('aria-label', label);
-    inp.addEventListener('input', () => { f.v = inp.value; moved.delete(f); seen.delete(id); handEdit(f); update(); });
-    inp.addEventListener('blur', () => { seen.add(id); startSettled(f); update(); });
+    inp.addEventListener('input', () => {
+      const t = apSplit(inp.value, S.fmt);
+      f.v = t ? t.v : inp.value;
+      if (t && S.fmt === '12') { f.ap = t.ap; wrap.querySelectorAll('.seg.ap button').forEach(c => c.setAttribute('aria-pressed', String(c.id === id + '-' + t.ap))); }
+      moved.delete(f); seen.delete(id); handEdit(f); update();
+    });
+    // the box shows what was kept once you leave it (845a -> 845, with AM pressed)
+    inp.addEventListener('blur', () => { if (inp.value !== f.v) inp.value = f.v; seen.add(id); startSettled(f); update(); });
     wrap.appendChild(inp);
     if (S.fmt === '12') {
       const seg = document.createElement('div');

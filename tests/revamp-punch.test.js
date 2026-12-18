@@ -223,6 +223,41 @@ function genCase() {
     noErr('8', A); await A.ctx.close();
   }
 
+  // ---- 9: 845a, 517p or a pasted "8:45 AM" set AM or PM; the letters are not kept ----
+  {
+    const A = await mk({ [HK]: hours({ start: { v: '', ap: 'pm' }, end: { v: '', ap: 'am' } }) });
+    await A.p.goto(base); await A.p.waitForTimeout(200);
+    await A.p.focus('#startIn'); await A.p.keyboard.type('845a');
+    ok('typing 845a presses AM at once', (await A.p.getAttribute('#startIn-am', 'aria-pressed')) === 'true' && (await V(A.p, '#startIn')) === '845a', await V(A.p, '#startIn'));
+    await A.p.keyboard.press('Enter'); await A.p.keyboard.type('5:17 p.m.');
+    ok('5:17 p.m. in End presses PM: 8.53', (await A.p.getAttribute('#endIn-pm', 'aria-pressed')) === 'true' && (await T(A.p, '#hm')).startsWith('8.53'), await T(A.p, '#hm'));
+    ok('leaving Start showed 845 and no error', (await V(A.p, '#startIn')) === '845' && !(await A.p.$eval('#startIn', e => e.classList.contains('bad'))), await V(A.p, '#startIn'));
+    await A.p.locator('#endIn').blur();
+    ok('leaving End shows 5:17', (await V(A.p, '#endIn')) === '5:17', await V(A.p, '#endIn'));
+    await A.p.waitForTimeout(400);
+    const s = await stored(A.p, HK);
+    ok('saved without the letters', s.start.v === '845' && s.start.ap === 'am' && s.end.v === '5:17' && s.end.ap === 'pm', JSON.stringify([s.start, s.end]));
+    // a paste of a whole time
+    await A.p.fill('#startIn', '');
+    await A.p.focus('#startIn'); await A.p.keyboard.insertText('9:05 PM'); await A.p.locator('#startIn').blur();
+    ok('pasted 9:05 PM: 9:05 with PM pressed', (await V(A.p, '#startIn')) === '9:05' && (await A.p.getAttribute('#startIn-pm', 'aria-pressed')) === 'true', await V(A.p, '#startIn'));
+    // 24-hour: the same letters give the 24-hour time
+    await tap(A.p, '#fmt24'); await A.p.waitForTimeout(50);
+    await A.p.fill('#endIn', '517p'); await A.p.locator('#endIn').blur();
+    ok('24-hour: 517p becomes 1717', (await V(A.p, '#endIn')) === '1717', await V(A.p, '#endIn'));
+    await A.p.fill('#endIn', '13p'); await A.p.locator('#endIn').blur();
+    ok('24-hour: 13p is still an error', await A.p.$eval('#endIn', e => e.classList.contains('bad')), await V(A.p, '#endIn'));
+    // what already worked is read as before
+    const same = await A.p.evaluate(() => ['845', '8:45', '8.75', '0845', '12', '1230', '9,5'].map(v => JSON.stringify(window.__hours.parse(v, '12'))));
+    ok('times without letters are read as before', same.join(' ') === '{"h":8,"m":45,"dec":false,"approx":false} {"h":8,"m":45,"dec":false,"approx":false} {"h":8,"m":45,"dec":true,"approx":false} {"h":8,"m":45,"dec":false,"approx":false} {"h":12,"m":0,"dec":false,"approx":false} {"h":12,"m":30,"dec":false,"approx":false} {"h":9,"m":30,"dec":true,"approx":false}', same.join(' '));
+    // the timecard's boxes are the same kind of box
+    await tap(A.p, '#fmt12'); await A.p.waitForTimeout(50);
+    await tap(A.p, '#wd0'); await A.p.waitForTimeout(50);
+    await A.p.fill('#w0s', '7a'); await A.p.locator('#w0s').blur();
+    ok('timecard: 7a gives 7 with AM', (await V(A.p, '#w0s')) === '7' && (await A.p.getAttribute('#w0s-am', 'aria-pressed')) === 'true', await V(A.p, '#w0s'));
+    noErr('9', A); await A.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);
