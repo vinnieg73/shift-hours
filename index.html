@@ -1164,20 +1164,21 @@ details.help li::marker { color: var(--ink-3); }
     }
     const nb = raw.nBreaks === undefined ? D.nBreaks : Math.min(3, Math.max(0, Math.round(+raw.nBreaks) || 0));
     const adj = v => { const n = Math.round(+v); return Number.isFinite(n) && Math.abs(n) < 1440 ? n : 0; };
+    const ms = v => { const n = +v; return n > 0 && n < 8.64e15 ? n : 0; }; // a moment a Date can hold (1e400 in a file reads as Infinity)
     const br = Array.isArray(raw.br) ? raw.br : [], wk = Array.isArray(raw.week) ? raw.week : [];
     return {
       fmt: raw.fmt === '24' ? '24' : '12', nBreaks: nb, breakMode: raw.breakMode === 'time' ? 'time' : 'min',
       round: [0, 5, 6, 15].includes(+raw.round) ? +raw.round : 0,
       roundBreaks: (raw.roundBreaks === 0 || raw.roundBreaks === '0') ? 0 : 1,
       start: fld(raw.start, D.start), end: fld(raw.end, D.end),
-      liveAt: +raw.liveAt > 0 ? +raw.liveAt : 0, live: raw.live === true && +raw.liveAt > 0, outAt: +raw.outAt > 0 ? +raw.outAt : 0,
+      liveAt: ms(raw.liveAt), live: raw.live === true && ms(raw.liveAt) > 0, outAt: ms(raw.outAt),
       // a missing break row or time is blank (a move link sends empty rows as null)
       br: D.br.map((d, i) => { const b = obj(br[i]) ? br[i] : {}; return { min: str(b.min), s: obj(b.s) ? fld(b.s, d.s) : { v: '', ap: d.s.ap }, e: obj(b.e) ? fld(b.e, d.e) : { v: '', ap: d.e.ap } }; }),
       week: D.week.map((d, i) => { const w = obj(wk[i]) ? wk[i] : {}; return { s: obj(w.s) ? fld(w.s, d.s) : { ...d.s }, e: obj(w.e) ? fld(w.e, d.e) : { ...d.e }, brk: str(w.brk), adj: adj(w.adj) }; })
     };
   }
   // a first visit starts blank (placeholders show an example), so nothing on the page looks like real data
-  const fresh = S == null;
+  const fresh = !S || typeof S !== 'object' || Array.isArray(S); // also junk that is not saved hours: blank, not the example times
   S = normalise(S);
   if (fresh) { S.start.v = ''; S.end.v = ''; }
   const sig = d => [d.s.v, d.s.ap, d.e.v, d.e.ap, d.brk].join('|');
