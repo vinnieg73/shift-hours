@@ -2503,7 +2503,7 @@ details.help li::marker { color: var(--ink-3); }
   $('pdClear').addEventListener('click', () => set(() => { S.leave = ''; S.back = ''; S.given = {}; }));
   $('pdCopy').addEventListener('click', () => {
     const r = compute(); if (r.err) return;
-    const btn = $('pdCopy'), txt = money(r.total);
+    const btn = $('pdCopy'), txt = r.total.toFixed(2); // no thousands comma: number boxes on expense forms refuse "1,094.00"
     const done = (ok) => { btn.classList.toggle('ok', ok); btn.textContent = ok ? 'Copied' : 'Select to copy'; clearTimeout(btn._t); btn._t = setTimeout(() => { btn.classList.remove('ok'); btn.textContent = 'Copy'; }, 1500); };
     const legacy = () => { try { const ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); done(ok); } catch (e) { done(false); } };
     try { navigator.clipboard.writeText(txt).then(() => done(true), legacy); } catch (e) { legacy(); }

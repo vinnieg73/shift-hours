@@ -153,6 +153,16 @@ const NOW = new Date('2026-12-17T15:40:00'); // a Thursday in December, FY 2027
     await done(X, '8 ' + vw);
   }
 
+  // ---- 9: Copy puts the trip total on the clipboard as a plain number a form's number box accepts ----
+  {
+    const X = await open(trip('CO', 'Denver', '2027-01-11', '2027-01-15'));
+    ok('the page shows $1,094.00', (await T(X.p, '#pdTotal')) === '$1,094.00', await T(X.p, '#pdTotal'));
+    await X.p.click('#pdCopy'); await X.p.clock.runFor(50);
+    const c = await X.p.evaluate(() => navigator.clipboard.readText());
+    ok('Copy puts 1094.00 on the clipboard (no comma)', c === '1094.00', c);
+    await done(X, '9');
+  }
+
   await b.close();
   console.log(R.join('\n')); const f = R.filter(x => x.startsWith('FAIL')).length; console.log(f ? 'FAILS: ' + f : 'ALL PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.log(R.join('\n')); console.log('CRASH', e); process.exit(2); });
