@@ -159,6 +159,26 @@ const NOW = new Date('2026-12-17T15:40:00');
     ok('7: no page errors', !X.errs.length, X.errs.join(' | ')); await X.ctx.close();
   }
 
+  // ---- 8: a Help key in the header opens the open view's Help, in every view, and fits a 320px phone ----
+  {
+    const X = await mk({ [HK]: hours() });
+    for (const [hash, id] of [['#hours', 'howDisc'], ['#perdiem', 'pdHelp'], ['#months', 'moHelp']]) {
+      await X.p.goto('about:blank'); await X.p.goto(base + hash); await X.p.waitForTimeout(300);
+      const before = await X.p.$eval('#' + id, e => e.open);
+      await tap(X.p, '#helpKey'); await X.p.waitForTimeout(900);
+      const r = await X.p.evaluate(id => { const d = document.getElementById(id), s = d.querySelector('summary'); return { open: d.open, focus: document.activeElement === s, top: Math.round(s.getBoundingClientRect().top), end: Math.round(d.getBoundingClientRect().bottom - innerHeight) }; }, id);
+      // its line at the top, or (Help near the page's end) all of it in view
+      ok(hash + ': the Help key opens this view\'s Help, focused and in view', !before && r.open && r.focus && r.top >= -2 && (r.top < 80 || r.end <= 2), JSON.stringify(r));
+    }
+    ok('the key is named Help and is a 44px target on phones', (await A(X.p, '#helpKey', 'aria-label')) === 'Help' && (mobile !== '1' || (await X.p.$eval('#helpKey', e => e.offsetWidth >= 44 && e.offsetHeight >= 44))));
+    ok('8: no page errors', !X.errs.length, X.errs.join(' | ')); await X.ctx.close();
+    const N = await mk({ [HK]: hours() }, { w: 320 });
+    await N.p.goto(base); await N.p.waitForTimeout(300);
+    const fit = await N.p.evaluate(() => { const h = document.querySelector('header'), k = document.getElementById('helpKey').getBoundingClientRect(), f = document.querySelector('.fmtbox').getBoundingClientRect(), b = document.querySelector('.brand').getBoundingClientRect(); return { right: Math.round(k.right), wide: h.scrollWidth <= h.clientWidth, apart: b.right <= f.left && f.right <= k.left, page: document.documentElement.scrollWidth <= innerWidth }; });
+    ok('at 320px the header holds brand, 12/24 and Help side by side, nothing cut', fit.wide && fit.apart && fit.page && fit.right <= 310, JSON.stringify(fit));
+    await N.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);

@@ -134,9 +134,13 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 h1 { font: 600 17px/1.1 var(--sans); letter-spacing: -.015em; color: var(--ink); white-space: nowrap; }
 h1 span { font-weight: 400; color: var(--ink-3); }
 .sub { font-size: 13px; color: var(--ink-3); margin-top: 3px; }
+.htools { display: flex; align-items: center; gap: 8px; flex: none; }
 .fmtbox { display: flex; align-items: center; gap: 10px; flex: none; }
 .fmtbox .seg button { flex: none; width: 58px; padding: 0 4px; font: 500 13px var(--mono); }
 body[data-view="pd"] .fmtbox, body[data-view="mo"] .fmtbox { visibility: hidden; }
+/* Help: a keycap at the header's end, the same place in every view; it opens that view's Help */
+.helpkey { flex: none; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 1px solid var(--rule-strong); border-radius: var(--rc); background: var(--raise); color: var(--ink-2); font: 600 16px/1 var(--mono); box-shadow: 0 1px 0 var(--lip); transition: transform .08s, box-shadow .08s, color .15s, border-color .15s; }
+.helpkey:active { transform: translateY(1px); box-shadow: 0 0 0 var(--lip); }
 
 /* ---------- segmented controls: a recessed track, a thumb that slides ---------- */
 .seg { display: flex; gap: 0; min-width: 0; }
@@ -693,6 +697,7 @@ details.help li::marker { color: var(--ink-3); }
   .hmu { display: none; }
   /* the calculator's keys are thumb-sized on a phone: 44px, like the AM/PM and break keys beside them */
   #form .key, #form .copy, #form .ghost { height: 44px; }
+  .helpkey { width: 44px; height: 44px; }
   .settings .srow > .seg { flex: 1 1 100%; }
   /* timecard: AM/PM is one key that flips when tapped */
   .wrow .seg.ap button[aria-pressed="false"] { display: none; }
@@ -718,6 +723,7 @@ details.help li::marker { color: var(--ink-3); }
   /* three tabs across 320px: tighter keys, so "Per diem" is not cut off */
   .viewbar .seg button { gap: 5px; padding: 0 4px; }
   .wrow .seg.ap button, .wrow .seg.ap button[aria-pressed="true"] { width: 40px; }
+  .htools { gap: 6px; }
   #pdView .stat { padding: 10px 9px 11px; }
   /* day by day: the date gets its own line above hotel, meals and M&IE */
   #pdView .dcols, #pdView .drow { grid-template-columns: 44px minmax(0, 1fr) 60px; column-gap: 6px; }
@@ -778,7 +784,7 @@ details.help li::marker { color: var(--ink-3); }
 }
 @media (hover: hover) {
   .seg button:not([aria-pressed="true"]):hover { color: var(--ink); }
-  .seg.ap button:not([aria-pressed="true"]):hover, #breakCount button:not([aria-pressed="true"]):hover, .ghost:hover, .copy:not(:disabled):hover, .key:not(:disabled):not(.on):hover, #pdView .mchip:hover, #pdView .choice:hover { border-color: var(--ink-3); color: var(--ink); }
+  .seg.ap button:not([aria-pressed="true"]):hover, #breakCount button:not([aria-pressed="true"]):hover, .ghost:hover, .helpkey:hover, .copy:not(:disabled):hover, .key:not(:disabled):not(.on):hover, #pdView .mchip:hover, #pdView .choice:hover { border-color: var(--ink-3); color: var(--ink); }
   details.help summary:hover, #pdView details.days > summary:hover { color: var(--ink); }
   .wsum:hover .wday, .wsum:hover .wt { color: var(--ink); }
   .wsum:hover::after { border-color: var(--ink); }
@@ -806,12 +812,15 @@ details.help li::marker { color: var(--ink-3); }
         <p class="sub">Hours and minutes between two times, minus breaks.</p>
       </div>
     </div>
+    <div class="htools">
     <div class="fmtbox">
       <span class="label" id="fmtLabel">Clock format</span>
       <div class="seg" role="group" aria-labelledby="fmtLabel">
         <button type="button" id="fmt12" data-fmt="12" aria-label="12-hour">12 hr</button>
         <button type="button" id="fmt24" data-fmt="24" aria-label="24-hour">24 hr</button>
       </div>
+    </div>
+    <button type="button" class="helpkey" id="helpKey" aria-label="Help" title="Help">?</button>
     </div>
   </header>
   <div class="viewbar">
@@ -1020,7 +1029,7 @@ details.help li::marker { color: var(--ink-3); }
           </div>
         </details>
       </div>
-      <details class="help">
+      <details class="help" id="pdHelp">
         <summary>How per diem works</summary>
         <div class="hbody">
           <h2>What it covers</h2>
@@ -1067,7 +1076,7 @@ details.help li::marker { color: var(--ink-3); }
       <div class="months" id="moMonths"></div>
       <p class="ysub" id="moYSub"></p>
       <div class="yhols" id="moYHols" aria-label="Federal holidays this year"></div>
-      <details class="help">
+      <details class="help" id="moHelp">
         <summary>How months work</summary>
         <div class="hbody">
           <h2>How hours are counted</h2>
@@ -2265,6 +2274,14 @@ details.help li::marker { color: var(--ink-3); }
     requestAnimationFrame(() => document.querySelectorAll('.seg.slide').forEach(pill));
   }
   viewSeg.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.v) setView(b.dataset.v); });
+  // the header's Help key: open this view's Help and bring it up, its line at the top and focused
+  $('helpKey').addEventListener('click', () => {
+    const v = document.body.dataset.view, d = $(v === 'pd' ? 'pdHelp' : v === 'mo' ? 'moHelp' : 'howDisc'), s = d && d.querySelector('summary');
+    if (!s) return;
+    d.open = true;
+    let still = false; try { still = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+    s.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' }); s.focus({ preventScroll: true });
+  });
   // arrow keys move along the tabs (wrapping), Home and End jump to the ends; the view follows the focus
   viewSeg.addEventListener('keydown', e => {
     const tabs = [...viewSeg.querySelectorAll('[role="tab"]')], i = tabs.indexOf(e.target); if (i < 0) return;
