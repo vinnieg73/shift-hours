@@ -271,6 +271,52 @@ const lost = (was, now, skip = []) => { const a = leaves(was), b = leaves(now); 
     ok('6: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
   }
 
+  // ---- 7: offline: the second visit opens with no network, with its saved week, Move and the rates already opened ----
+  if (!process.env.NO_SW) {
+    const A = await mk({ sw: true });
+    await A.p.goto(base); await A.p.evaluate(() => navigator.serviceWorker.ready); await A.p.waitForTimeout(1500);
+    const cached = await A.p.evaluate(async () => { const ks = await caches.keys(), c = await caches.open(ks[0]); return (await c.keys()).map(r => r.url); });
+    ok('7 the first visit saves the page, icons, manifest and qr.js', ['index.html', 'manifest.webmanifest', 'icon-192.png', 'qr.js'].every(f => cached.some(u => u.endsWith('/' + f))) && !cached.some(u => /data\//.test(u)), cached.length + ' entries');
+    const fonts = cached.some(u => /fonts\.googleapis/.test(u));
+    await A.p.fill('#startIn', '845'); await A.p.fill('#endIn', '517'); await A.p.evaluate(() => document.querySelector('#viewSeg [data-v="pd"]').click());
+    await A.p.waitForFunction(() => window.__perdiem && document.getElementById('pdQ') && !/load/i.test(document.getElementById('pdView').innerText.slice(0, 200)), null, { timeout: 15000 }).catch(() => {});
+    await A.p.waitForTimeout(1000); await A.p.evaluate(() => document.querySelector('#viewSeg [data-v="hr"]').click()); await A.p.waitForTimeout(300);
+    await A.ctx.setOffline(true);
+    await A.p.reload(); await A.p.waitForTimeout(800);
+    const off = await A.p.evaluate(() => ({ start: document.getElementById('startIn').value, hm: document.getElementById('hm').textContent, inter: document.fonts.check('16px Inter') && [...document.fonts].some(f => f.family === 'Inter' && f.status === 'loaded') }));
+    ok('7 offline, the page opens with the saved shift', off.start === '845' && off.hm.startsWith('8.53'), JSON.stringify(off));
+    if (fonts) ok('7 offline, the page keeps its own fonts', off.inter, JSON.stringify(off));
+    await A.p.click('#bkMove'); await A.p.waitForFunction(() => document.querySelector('#qrBox svg') || !document.getElementById('dataMsg').hidden, null, { timeout: 8000 });
+    ok('7 offline, Move still draws the code', await A.p.evaluate(() => !!document.querySelector('#qrBox svg')), await T(A.p, '#dataMsg'));
+    await A.p.evaluate(() => document.querySelector('#viewSeg [data-v="pd"]').click()); await A.p.waitForTimeout(1500);
+    ok('7 offline, the per diem rates opened before still work', await A.p.evaluate(() => !!(window.__perdiem && window.__perdiem.core && window.__perdiem.core.zip && window.__perdiem.core.zip('98101'))), await A.p.evaluate(() => document.getElementById('pdView').innerText.slice(0, 120)));
+    await A.ctx.setOffline(false);
+    ok('7: no page errors', !A.errs.filter(e => !/504|Failed to fetch|ERR_/.test(e)).length, A.errs.join(' | ')); await A.ctx.close();
+  }
+
+  // ---- 8: Move: a full week with three breaks still makes a code a phone can read, and the link leaves no trace in history ----
+  {
+    const A = await mk();
+    const br3 = [{ min: '30', s: { v: '12:15', ap: 'pm' }, e: { v: '12:45', ap: 'pm' } }, { min: '15', s: { v: '3:30', ap: 'pm' }, e: { v: '3:45', ap: 'pm' } }, { min: '45', s: { v: '7:15', ap: 'pm' }, e: { v: '8:00', ap: 'pm' } }];
+    const full = { fmt: '12', nBreaks: 3, breakMode: 'time', round: 15, roundBreaks: 0, start: { v: '6:45', ap: 'am' }, end: { v: '11:59', ap: 'pm' }, live: true, liveAt: Date.now() - 3600e3, outAt: 0, br: br3,
+      week: [day('6:45', '5:15', '30'), day('7:00', '11:45', '105'), day('6.75', '3.5', '45'), day('645', '515', '30'), day('700', '330', '30'), day('800', '1200', '0'), day('900', '500', '60')] };
+    full.week[3].adj = 60;
+    const trip = { sel: { t: 'p', st: 'CA', n: 'San Luis Obispo' }, ch: 123, leave: '2026-11-09', back: '2026-11-22', given: { '2026-11-10': ['B', 'L', 'D'], '2026-11-11': ['B'], '2026-11-12': ['L'], '2026-11-13': ['D'], '2026-11-14': ['B', 'L'] } };
+    await seed(A.p, { [HK]: full, [PK]: trip }); await A.p.goto(base); await A.p.waitForTimeout(300);
+    await A.p.click('#bkMove'); await A.p.waitForSelector('#qrBox svg', { timeout: 8000 });
+    const q = await A.p.evaluate(() => { const s = document.querySelector('#qrBox svg'), n = +s.getAttribute('viewBox').split(' ')[2]; return { n, ver: (n - 17) / 4, px: s.getBoundingClientRect().width / n }; });
+    // version 20 (97 modules) at 2.5 CSS px a module is about what a phone camera reads off another screen
+    ok('8 a full week, three breaks, a live punch and a trip fit a QR code a camera can read', q.ver <= 20 && q.px >= 2.5, JSON.stringify(q));
+    const link = await A.p.evaluate(async () => location.origin + location.pathname + '#move=' + await window.__backup.encode(window.__backup.bundle()));
+    // opened in a tab that already shows the page: after the answer, Back does not bring the link back
+    await seed(A.p, {}); await A.p.goto(base); await A.p.waitForTimeout(200);
+    await A.p.goto(link); await waitIn(A.p); await A.p.click('#inNo'); await A.p.waitForTimeout(100);
+    const here = await A.p.evaluate(() => location.href); await A.p.goBack().catch(() => {}); await A.p.waitForTimeout(200);
+    const back = await A.p.evaluate(() => location.href);
+    ok('8 after Keep mine the link is gone from the address bar and from Back', !/move=/.test(here) && !/move=/.test(back), here + ' / ' + back);
+    ok('8: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);
