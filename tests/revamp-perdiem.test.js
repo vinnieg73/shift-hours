@@ -90,6 +90,8 @@ const NOW = new Date('2026-12-17T15:40:00'); // a Thursday in December, FY 2027
     ok('and the numbers are the area\'s own (Dec lodging, M&IE)', c.includes('$' + DATA.areas[ind][4][2] + ' hotel$' + DATA.areas[ind][3] + ' M&IE'), c.join(' | '));
     const pr = await T(X.p, '#pdChoices p');
     ok('the prompt says "is in more than one rate area", not "crosses"', pr === 'Washington, IN is in more than one rate area. Pick where you’ll stay:', pr);
+    const help = await X.p.$eval('#pdView .help ul', e => e.textContent);
+    ok('Help says the same', help.includes('a place in more than one rate area (a town across a county line, or several towns with one name) lets you pick') && !/crosses into another/.test(help));
     const cut = await X.p.$$eval('#pdChoices .choice', l => l.filter(e => e.scrollWidth > e.clientWidth + 1).length);
     ok('no choice key overflows', !cut, cut);
     await done(X, '5');
