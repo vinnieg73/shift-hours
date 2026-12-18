@@ -1,6 +1,6 @@
 # HANDOFF: Shift Hours
 
-Last updated: 2026-12-18 (the revamp: branch `revamp/fable-2026-12-18`, a pull request waiting for Vinnie's go-ahead; `main` and the live site are still the 2026-11-19 version until it is merged)
+Last updated: 2026-12-18 (the revamp: branch `revamp/fable-2026-12-18`, pull request 6, merged to `main` the same day on Vinnie's go-ahead "Ship them both")
 
 ## What it is
 
@@ -12,7 +12,7 @@ Files: `index.html` (everything), `sw.js` (offline cache), `qr.js` (vendored QR 
 
 ## Status
 
-Live on `main` at shifthours.app: the 2026-11-19 sweep and the November Defense Department rates. Waiting on branch `revamp/fable-2026-12-18` (not merged, not live): the 2026-12-18 revamp, one commit per change so any single one can be dropped (`git revert <hash>`), listed in `CHANGELOG.md`. Everything below describes the page WITH the revamp. The dated history of every change, with reasons and test notes, is in `CHANGELOG.md`; this file is the current state only.
+Live on `main` at shifthours.app: the 2026-12-18 revamp (pull request 6), on top of the 2026-11-19 sweep and the November Defense Department rates. The revamp is one commit per change, so any single one can be dropped (`git revert <hash>`); they are listed in `CHANGELOG.md`. The dated history of every change, with reasons and test notes, is in `CHANGELOG.md`; this file is the current state only.
 
 ## How it works now
 
@@ -85,7 +85,7 @@ Live on `main` at shifthours.app: the 2026-11-19 sweep and the November Defense 
   - Months marks today's eleven holidays in every year (before 1986 there was no Martin Luther King Jr. Day, before 1971 several fell on other dates). Left: the hours are right for any year, only the marks are off that far back.
   - Copy-to-clipboard is written out four times (hours, months, per diem, move link). Left: it works.
 - The Defense Department posts a new rate file every month; the data here is from the November 2026 file, `11-01-26oconus.txt` (`data.oconus.source`). Checking a newer file needs Vinnie to download the zip in his own browser (travel.dod.mil refuses scripted downloads and the cloud cannot reach it; do not dress a script up as a browser). To rebuild only the Defense Department part: take the GSA-only data file (`git show 15063fe:data/perdiem-fy2027.json`, `build_perdiem.py`'s output), put the newest `*oconus.txt` with the other `src-dod/` files from branch `oconus-src`, and run `build_oconus.py` on it (the script adds areas, so never run it on a file that already has them). Check first that the same command with the previous month's file reproduces the shipped data byte for byte.
-- The merged branches (`fix/audit-2026-10-11`, `fix/audit-2026-10-23`, `fix/audit-2026-11-10`, `graphite`, `per-diem`, `polish`, `timecard`, `fix/fable-sweep-2026-11-19`, and now `rates/dod-2026-11`) are all inside `main` and can be deleted on GitHub's Branches page (a cloud session is not allowed to). Keep `oconus-src` (it holds the DoD source files).
+- The merged branches (`fix/audit-2026-10-11`, `fix/audit-2026-10-23`, `fix/audit-2026-11-10`, `graphite`, `per-diem`, `polish`, `timecard`, `fix/fable-sweep-2026-11-19`, `rates/dod-2026-11`, and now `revamp/fable-2026-12-18`) are all inside `main` and can be deleted on GitHub's Branches page (a cloud session is not allowed to). Keep `oconus-src` (it holds the DoD source files).
 - The script that drew `icon-*.png`, `apple-touch-icon.png` and `og.png` with the ember hand was never committed (an older cream-hand version is all that survives, outside the repo: `render-assets.js` and `og.html` in /mnt/project-files/shift-hours-review-2026-11-10/old-icon-script/). Vinnie's call 2026-11-10: leave it; rebuild it into `scripts/` only if the icons ever need to change.
 - No LICENSE file in a public repo. Vinnie has not chosen one.
 - Whether a dot should stay decimal. The alternative is to read `9.30` as 9:30, which is how dots worked before this change. (Not changed by the audit fixes.)
