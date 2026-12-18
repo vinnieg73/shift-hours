@@ -2607,7 +2607,7 @@ details.help li::marker { color: var(--ink-3); }
 // ---- your data: backup file, restore, move to another device by link or QR. Reads and writes the two saved
 // states and the view, then reloads, so the hours and per diem code above never has to know about it ----
 (() => {
-  const HK = 'shift-hours-v1', PK = 'shift-hours-perdiem-v1', VK = 'shift-hours-view';
+  const HK = 'shift-hours-v1', PK = 'shift-hours-perdiem-v1', VK = 'shift-hours-view', DONE = 'shift-hours-restored';
   const $ = id => document.getElementById(id);
   const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const parse = t => { try { return t ? JSON.parse(t) : null; } catch (e) { return null; } };
@@ -2671,6 +2671,8 @@ details.help li::marker { color: var(--ink-3); }
     // this page keeps running until the new one arrives (seconds on a slow network): a punch tick or a
     // keystroke in that time must not save the old state over what was just restored
     try { window.__hours.hold(); } catch (e) {}
+    // the reloaded page says what came in (this tab only, read once)
+    try { sessionStorage.setItem(DONE, (pendingFrom === 'file' ? 'Restored from the backup file: ' : 'Moved in from the other device: ') + describe(b) + '.'); } catch (e) {}
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     location.reload();
   }
@@ -2716,10 +2718,10 @@ details.help li::marker { color: var(--ink-3); }
     msg('Backup saved as ' + name + '.');
   }
   // ---- restore: pick the file, read it, then the same "Replace / Keep mine" question as a move ----
-  let pending = null;
+  let pending = null, pendingFrom = '';
   function offer(b, from) {
     if (!b.hours && !b.perdiem) { dropHash(); msg(from === 'file' ? 'That backup has nothing saved in it, so nothing was changed.' : 'That move link has nothing saved in it, so nothing was changed.', true); return; }
-    pending = b;
+    pending = b; pendingFrom = from;
     $('inText').innerHTML = '<b>' + (from === 'file' ? 'A backup file is ready' : 'A week from another device is ready') + ':</b> ' + (describe(b) + '.' + losses(b)).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + ' Replace what is on this device?';
     $('movePanel').hidden = true; $('inPanel').hidden = false; msg('');
     const hr = document.querySelector('#viewSeg [data-v="hr"]'); if (hr && hr.getAttribute('aria-selected') !== 'true') hr.click();
@@ -2774,6 +2776,9 @@ details.help li::marker { color: var(--ink-3); }
     // a link that can't be used leaves the address bar, so a reload doesn't bring the error back
     if (m) decode(m[1]).then(b => { if (isBundle(b)) offer(b, 'link'); else { dropHash(); msg('That move link is not from Shift Hours.', true); } }, e => { dropHash(); msg(e && e.message && /browser/.test(e.message) ? e.message : 'That move link is damaged. Make a new one on the other device.', true); });
   }
+  // just restored: say so, on the Hours view where the card is (the restored view still opens next time)
+  { let done = null; try { done = sessionStorage.getItem(DONE); sessionStorage.removeItem(DONE); } catch (e) {}
+    if (done) { try { window.__perdiem.setView('hr', true); } catch (e) {} msg(done); } }
   checkMove();
   window.addEventListener('hashchange', checkMove); // a link pasted into a tab that already shows the page
   window.__backup = { bundle, encode, decode, describe };

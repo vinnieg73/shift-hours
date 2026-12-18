@@ -124,6 +124,26 @@ const lost = (was, now, skip = []) => { const a = leaves(was), b = leaves(now); 
     ok('2: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
   }
 
+  // ---- 3: after Replace, the reloaded page says what came in, on the Hours view ----
+  {
+    const A = await mk();
+    const H = { fmt: '12', nBreaks: 0, breakMode: 'min', round: 0, roundBreaks: 1, start: { v: '', ap: 'am' }, end: { v: '', ap: 'pm' }, live: false, liveAt: 0, outAt: 0, br: [blankBr(), blankBr(), blankBr()], week: [day('700', '330', '30'), day('700', '330', '30'), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', '')] };
+    const bk = { app: 'shift-hours', v: 1, saved: '2026-12-01T15:00:00.000Z', hours: H, perdiem: { sel: { t: 'p', st: 'WA', n: 'Seattle' }, ch: null, leave: '', back: '', given: {} }, view: 'mo' };
+    await seed(A.p, {}); await A.p.goto(base); await A.p.waitForTimeout(300);
+    await A.p.setInputFiles('#bkFile', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bk)) });
+    await replace(A.p);
+    const m = await T(A.p, '#dataMsg');
+    ok('3 the page says the backup was restored, and what was in it', /^Restored from the backup file: 2 days filled in the week, per diem for Seattle, WA, saved Dec 1 at /.test(m) && !(await A.p.$eval('#dataMsg', e => e.hidden || e.classList.contains('bad'))), m);
+    ok('3 it shows on the Hours view, and the restored view is kept for next time', await A.p.evaluate(() => !document.getElementById('hrView').hidden && localStorage.getItem('shift-hours-view') === 'mo'));
+    await A.p.reload(); await A.p.waitForTimeout(300);
+    ok('3 a later reload does not say it again', await A.p.$eval('#dataMsg', e => e.hidden) && await A.p.evaluate(() => !document.getElementById('moView').hidden));
+    const link = await A.p.evaluate(async () => window.__backup.encode(window.__backup.bundle()));
+    await seed(A.p, {}); await A.p.goto(base); await A.p.waitForTimeout(300);
+    await A.p.goto(base + '#move=' + link); await replace(A.p);
+    ok('3 a move link says it moved in', /^Moved in from the other device: 2 days filled/.test(await T(A.p, '#dataMsg')), await T(A.p, '#dataMsg'));
+    ok('3: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);
