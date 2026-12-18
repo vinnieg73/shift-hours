@@ -20,6 +20,7 @@ const phone = mobile === '1';
   };
   const T = (p, sel) => p.$eval(sel, e => e.textContent.trim());
   const NOW = new Date('2026-12-17T15:40:00');
+  const guard = async (n, f) => { try { await f(); } catch (e) { ok('block ' + n + ' ran', false, String(e.message).split('\n')[0]); } };
 
   // ---- 1: on the narrowest phones a long month name and the This month key don't overlap ----
   for (const vw of [320, 360]) {
@@ -36,7 +37,7 @@ const phone = mobile === '1';
   }
 
   // ---- 2: today and this month in ember stay readable (WCAG AA 4.5:1) wherever they are marked ----
-  {
+  await guard(2, async () => {
     const A = await mk({}, { clock: NOW });
     await A.p.goto(base + '#months'); await A.p.clock.runFor(300);
     const cr = sel => A.p.$eval(sel, (el) => {
@@ -56,13 +57,13 @@ const phone = mobile === '1';
     const pdm = await A.p.$('#pdMonths .mo.now') ? await cr('#pdMonths .mo.now b') : 0;
     ok('per diem: this month\'s lodging reads at 4.5:1 or more', pdm >= 4.5, pdm);
     ok('2: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
-  }
+  });
 
   // ---- 3: year keys beside "2026 by month" step a whole year, keeping the month ----
-  {
+  await guard(3, async () => {
     const A = await mk({}, { clock: NOW });
     await A.p.goto(base + '#months'); await A.p.clock.runFor(300);
-    const tap = async sel => { if (phone) await A.p.tap(sel); else await A.p.click(sel); await A.p.clock.runFor(50); };
+    const tap = async sel => { if (phone) await A.p.tap(sel, { timeout: 3000 }); else await A.p.click(sel, { timeout: 3000 }); await A.p.clock.runFor(50); };
     await tap('#moYNext');
     ok('next year: December 2027, 2027 by month', (await T(A.p, '#moName')) === 'December 2027' && (await T(A.p, '#moYearTitle')) === '2027 by month', await T(A.p, '#moName'));
     ok('next year: hours and total follow (184, 2,088 hrs)', (await T(A.p, '#moHrs')).startsWith('184') && (await T(A.p, '#moYTot')) === '2,088 hrs', (await T(A.p, '#moHrs')) + ' / ' + (await T(A.p, '#moYTot')));
@@ -78,10 +79,10 @@ const phone = mobile === '1';
       ok(vw + 'px: year keys, title and total share one line', fit);
     }
     ok('3: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
-  }
+  });
 
   // ---- 4: keyboard: arrows step months, Shift+arrows years; a tile keeps focus after Enter or an arrow ----
-  {
+  await guard(4, async () => {
     const A = await mk({}, { clock: NOW });
     await A.p.goto(base + '#months'); await A.p.clock.runFor(300);
     const key = async k => { await A.p.keyboard.press(k); await A.p.clock.runFor(30); };
@@ -107,7 +108,29 @@ const phone = mobile === '1';
     await A.p.evaluate(() => window.__perdiem.setView('mo'));
     ok('arrows do nothing while Months is not showing', (await T(A.p, '#moName')) === 'December 2026', await T(A.p, '#moName'));
     ok('4: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
-  }
+  });
+
+  // ---- 5: a page left open and in view past midnight moves today's mark (and this month) along ----
+  await guard(5, async () => {
+    const A = await mk({}, { clock: new Date('2026-12-17T23:59:00') });
+    await A.p.goto(base + '#months'); await A.p.clock.runFor(300);
+    const now = () => A.p.$$eval('#moCal .d.now', l => l.map(e => e.textContent).join());
+    ok('before midnight today is the 17th', (await now()) === '17', await now());
+    await A.p.clock.runFor(2 * 60e3); await A.p.waitForTimeout(50);
+    ok('after midnight, with the page in view, today is the 18th', (await now()) === '18', await now());
+    await A.p.clock.setSystemTime(new Date('2026-12-31T23:58:00')); await A.p.evaluate(() => window.__months.show());
+    await A.p.clock.runFor(4 * 60e3); await A.p.waitForTimeout(50);
+    ok('into a new month: the view follows to January 2027, today the 1st', (await T(A.p, '#moName')) === 'January 2027' && (await now()) === '1', (await T(A.p, '#moName')) + ' ' + (await now()));
+    ok('and This month stays hidden', await A.p.$eval('#moToday', e => e.hidden));
+    await A.p.evaluate(() => window.__months.go(2027, 2)); await A.p.clock.runFor(24 * 3600e3); await A.p.waitForTimeout(50);
+    ok('someone looking at March stays on March after midnight', (await T(A.p, '#moName')) === 'March 2027', await T(A.p, '#moName'));
+    // left on the Hours view over the new year, then opened: Months opens on the new this month
+    await A.p.evaluate(() => { window.__months.go(2027, 0); window.__perdiem.setView('hr'); });
+    await A.p.clock.setSystemTime(new Date('2027-02-01T08:00:00')); await A.p.clock.runFor(1000);
+    await A.p.evaluate(() => window.__perdiem.setView('mo')); await A.p.clock.runFor(50);
+    ok('opened after a month away: February 2027, today the 1st', (await T(A.p, '#moName')) === 'February 2027' && (await now()) === '1', (await T(A.p, '#moName')) + ' ' + (await now()));
+    ok('5: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
+  });
 
   console.log(R.join('\n'));
   await b.close();

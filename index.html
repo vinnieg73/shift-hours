@@ -2104,10 +2104,18 @@ details.help li::marker { color: var(--ink-3); }
     const legacy = () => { try { const ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); done(ok); } catch (e) { done(false); } };
     try { navigator.clipboard.writeText(txt).then(() => done(true), legacy); } catch (e) { legacy(); }
   });
-  // a page left open past midnight or into a new month moves "today" along
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('moView').hidden) render(); });
-  window.__months = { holidays, month, show: render, go };
-  render();
+  // a page left open past midnight or into a new month moves "today" along, whether it was in view (a timer
+  // set for just after midnight) or hidden (visibilitychange). Someone looking at this month follows it into the next
+  function roll() {
+    const o = T, n = today();
+    if (Y === o.y && M === o.m) { Y = n.y; M = n.m; }
+    T = n; if (!$('moView').hidden) render();
+    clearTimeout(mid); const t = new Date(); mid = setTimeout(roll, new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1) - t + 1000);
+  }
+  let mid = 0;
+  render(); roll();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) roll(); });
+  window.__months = { holidays, month, show: roll, go };
 })();
 </script>
 <script>
