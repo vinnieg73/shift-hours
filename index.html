@@ -687,6 +687,9 @@ details.help li::marker { color: var(--ink-3); }
 @media (min-width: 641px) { #moView .months { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @media (max-width: 360px) {
   #moHrs { font-size: 52px; }
+  /* "September" and the This month key side by side on 320px without touching */
+  #moView .mnav b { font-size: 17px; }
+  #moView .mnav .ghost { padding: 0 8px; }
   #moView .hol { grid-template-columns: 84px minmax(0, 1fr) auto; column-gap: 8px; }
   #moView .cal .d { height: 40px; }
 }
