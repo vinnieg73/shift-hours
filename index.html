@@ -340,6 +340,7 @@ details.help li::marker { color: var(--ink-3); }
 .drow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .dtext { flex: 1 1 240px; min-width: 0; }
 .dtext p { margin: 4px 0 0; font-size: 14px; line-height: 1.45; color: var(--ink-2); }
+#bkLast { display: block; }
 .dkeys { display: flex; flex-wrap: wrap; gap: 8px; }
 .dpanel { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 18px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); }
 .dside { flex: 1 1 220px; min-width: 0; }
@@ -983,7 +984,7 @@ details.help li::marker { color: var(--ink-3); }
   </section>
   <section class="card data" aria-labelledby="dataTitle">
     <div class="drow">
-      <div class="dtext"><span class="label" id="dataTitle">Your data</span><p>Saved only in this browser. Back it up, or move it to another phone or computer.</p></div>
+      <div class="dtext"><span class="label" id="dataTitle">Your data</span><p>Saved only in this browser. Back it up, or move it to another phone or computer. <span id="bkLast"></span></p></div>
       <div class="dkeys">
         <button type="button" class="key" id="bkSave">Save backup</button>
         <button type="button" class="key" id="bkRestore">Restore</button>
@@ -2615,6 +2616,8 @@ details.help li::marker { color: var(--ink-3); }
 // states and the view, then reloads, so the hours and per diem code above never has to know about it ----
 (() => {
   const HK = 'shift-hours-v1', PK = 'shift-hours-perdiem-v1', VK = 'shift-hours-view', DONE = 'shift-hours-restored', KEPT = HK + '-backup';
+  // when this browser last saved a backup file (its own key, so pages from before it ignore it)
+  const AT = 'shift-hours-backup-at';
   const $ = id => document.getElementById(id);
   const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const parse = t => { try { return t ? JSON.parse(t) : null; } catch (e) { return null; } };
@@ -2730,8 +2733,16 @@ details.help li::marker { color: var(--ink-3); }
   async function saveBackup() {
     if (!canStore()) { msg(NOSTORE, true); return; } // the saved state would be empty or old
     const b = bundle();
-    await saveFile(b, 'shift-hours-backup-' + b.saved.slice(0, 10) + '.json');
+    if (await saveFile(b, 'shift-hours-backup-' + b.saved.slice(0, 10) + '.json')) { try { localStorage.setItem(AT, b.saved); } catch (e) {} showLast(); }
   }
+  function showLast() {
+    const d = new Date(get(AT) || NaN), now = new Date();
+    const day = isNaN(d) ? '' : d.toDateString() === now.toDateString() ? 'today' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+    $('bkLast').textContent = day ? 'Last backup ' + day + '.' : 'No backup saved yet.';
+  }
+  showLast();
+  window.addEventListener('storage', e => { if (e.key === AT || e.key === null) showLast(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) showLast(); }); // "today" turns into a date
   // ---- restore: pick the file, read it, then the same "Replace / Keep mine" question as a move ----
   let pending = null, pendingFrom = '';
   function offer(b, from) {

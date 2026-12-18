@@ -186,6 +186,31 @@ const lost = (was, now, skip = []) => { const a = leaves(was), b = leaves(now); 
     ok('4: no page errors but the planted one', A.errs.every(e => /test: build broke/.test(e)), A.errs.join(' | ')); await A.ctx.close();
   }
 
+  // ---- 5: the card says when this browser last saved a backup, calmly ----
+  {
+    const A = await mk();
+    await seed(A.p, {}); await A.p.goto(base); await A.p.waitForTimeout(300);
+    const first = await T(A.p, '#bkLast');
+    ok('5 never backed up: a plain "No backup saved yet."', first === 'No backup saved yet.' && await A.p.$eval('#bkLast', e => getComputedStyle(e).color === getComputedStyle(e.parentNode).color), first);
+    await Promise.all([A.p.waitForEvent('download', { timeout: 8000 }), A.p.click('#bkSave')]);
+    const after = await A.p.evaluate(() => [document.getElementById('bkLast').textContent, localStorage.getItem('shift-hours-backup-at')]);
+    ok('5 after Save backup: "Last backup today." and the time is kept in its own key', after[0] === 'Last backup today.' && !isNaN(new Date(after[1])), JSON.stringify(after));
+    const thisYear = new Date().getFullYear();
+    await A.p.evaluate(y => localStorage.setItem('shift-hours-backup-at', y + '-03-04T12:00:00.000Z'), thisYear); await A.p.reload(); await A.p.waitForTimeout(300);
+    const t1 = await T(A.p, '#bkLast');
+    await A.p.evaluate(y => localStorage.setItem('shift-hours-backup-at', (y - 1) + '-03-04T12:00:00.000Z'), thisYear); await A.p.reload(); await A.p.waitForTimeout(300);
+    const t2 = await T(A.p, '#bkLast');
+    ok('5 an older backup names its day, and the year when it is not this year', t1 === 'Last backup Mar 4.' && t2 === 'Last backup Mar 4, ' + (thisYear - 1) + '.', t1 + ' / ' + t2);
+    // another tab's backup shows here too
+    const B = await A.ctx.newPage(); await B.goto(base); await B.waitForTimeout(300);
+    await Promise.all([B.waitForEvent('download', { timeout: 8000 }), B.click('#bkSave')]); await A.p.waitForTimeout(200);
+    ok('5 a backup saved in another tab shows here', (await T(A.p, '#bkLast')) === 'Last backup today.', await T(A.p, '#bkLast'));
+    await A.p.evaluate(() => localStorage.setItem('shift-hours-backup-at', 'junk')); await A.p.reload(); await A.p.waitForTimeout(300);
+    ok('5 a damaged time reads as no backup', (await T(A.p, '#bkLast')) === 'No backup saved yet.');
+    await A.p.screenshot({ path: path.join(process.env.SHOTS || require('os').tmpdir(), `lastbk-${w}-${scheme}.png`), fullPage: true });
+    ok('5: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);
