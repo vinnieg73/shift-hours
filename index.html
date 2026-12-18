@@ -344,7 +344,7 @@ details.help li::marker { color: var(--ink-3); }
 .dkeys { display: flex; flex-wrap: wrap; gap: 8px; }
 .dpanel { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 18px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); }
 .dside { flex: 1 1 220px; min-width: 0; }
-.dside p, .incoming p { margin: 0 0 10px; font-size: 14px; line-height: 1.45; color: var(--ink-2); }
+.dside p, .incoming p { margin: 0 0 10px; font-size: 14px; line-height: 1.45; color: var(--ink-2); overflow-wrap: anywhere; }
 .incoming p b { color: var(--ink); font-weight: 600; }
 /* the code stays black on white in both themes, so any camera reads it */
 .qr { flex: none; width: 100%; max-width: 300px; aspect-ratio: 1; padding: 10px; background: #FFFFFF; border: 1px solid var(--rule-strong); border-radius: var(--rc); }
@@ -2639,7 +2639,7 @@ details.help li::marker { color: var(--ink-3); }
   const daysOf = h => (h && Array.isArray(h.week) ? h.week : []).filter(d => d && ((d.s && String(d.s.v || '').trim()) || (d.e && String(d.e.v || '').trim()))).length;
   const daysTxt = n => n + (n === 1 ? ' day' : ' days') + ' filled in the week';
   const calcOf = h => !!(h && ((h.start && String(h.start.v || '').trim()) || (h.end && String(h.end.v || '').trim())));
-  const pdOf = p => { const sel = p && p.sel; return sel ? (sel.t === 'z' ? 'per diem for ZIP ' + sel.z : 'per diem for ' + sel.n + ', ' + sel.st) : ''; };
+  const pdOf = p => { const sel = p && p.sel, t = v => typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, 60) : '?'; return sel && typeof sel === 'object' ? (sel.t === 'z' ? 'per diem for ZIP ' + t(sel.z) : 'per diem for ' + t(sel.n) + ', ' + t(sel.st)) : ''; };
   const andList = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0] || '';
   // "4 days filled, Seattle, WA, saved Oct 16 at 9:12 PM"
   function describe(b) {
