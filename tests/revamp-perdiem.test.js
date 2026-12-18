@@ -223,6 +223,41 @@ const NOW = new Date('2026-12-17T15:40:00'); // a Thursday in December, FY 2027
     await done(X, '12');
   }
 
+  // ---- 13: trip totals match an independent reference built from the data file and HANDOFF's rules ----
+  // (75% M&IE on the first and last day and on a same-day trip; meals given come off but the day keeps its incidentals;
+  //  lodging for each night and M&IE for each day are the rate on that date: GSA by month, Defense Department by season)
+  {
+    const ref = (ai, leave, back, given) => {
+      const A = DATA.areas[ai], X = A[5] || {}, d0 = new Date(leave + 'T12:00:00'), n = Math.round((new Date(back + 'T12:00:00') - d0) / 864e5) + 1;
+      let total = 0;
+      for (let i = 0; i < n; i++) {
+        const d = new Date(d0.getTime() + i * 864e5), mo = d.getMonth(), fi = (mo + 3) % 12, md = (mo + 1) * 100 + d.getDate();
+        let L = A[4][fi], M = X.mie ? X.mie[fi] : A[3];
+        for (const [f, t, l, m] of X.seasons || []) { const a = +f.replace('/', ''), z = +t.replace('/', ''); if (a <= z ? md >= a && md <= z : md >= a || md <= z) { L = l; M = m; break; } }
+        const sp = DATA.mie[M], key = d.toISOString().slice(0, 10), g = given[key] || [];
+        const base = n === 1 || i === 0 || i === n - 1 ? M * 0.75 : M;
+        const meals = [0, 1, 2].reduce((s, j) => s + (g[j] ? sp[j] : 0), 0);
+        total += (i < n - 1 ? L : 0) + (meals ? Math.max(sp[3], base - meals) : base);
+      }
+      return Math.round(total * 100) / 100;
+    };
+    const idx = (n, st) => DATA.areas.findIndex(a => a[0] === n && a[1] === st);
+    const cases = [
+      ['CO', 'Denver', idx('Denver / Aurora', 'CO'), '2026-10-29', '2026-11-03', { '2026-10-31': [true, true, true], '2026-11-03': [false, true, true] }], // GSA month change
+      ['VI', 'St Thomas', idx('St. Thomas', 'VI'), '2026-12-13', '2026-12-19', { '2026-12-13': [true, true, true] }], // DoD season change Dec 16
+      ['AK', 'Fairbanks', idx('Fairbanks', 'AK'), '2027-04-14', '2027-04-18', {}], // DoD season change Apr 16
+      ['AK', 'Seward', idx('Seward', 'AK'), '2027-03-02', '2027-03-02', { '2027-03-02': [true, false, false] }], // same-day trip
+      ['NE', 'Monowi', 0, '2027-09-01', '2027-09-30', { '2027-09-15': [false, false, true] }], // standard rate, 30 days, ends Sep 30
+    ];
+    for (const [st, n, ai, leave, back, given] of cases) {
+      const X = await open(trip(st, n, leave, back, given));
+      const r = await X.p.evaluate(() => { const r = window.__perdiem.compute(); return r.err ? r : { total: r.total }; });
+      const want = ref(ai, leave, back, given), shown = await T(X.p, '#pdTotal');
+      ok(n + ' ' + leave + ' to ' + back + ': page total matches the reference ($' + want.toFixed(2) + ')', !r.err && Math.abs(r.total - want) < 0.005 && shown === '$' + want.toLocaleString('en-US', { minimumFractionDigits: 2 }), JSON.stringify(r) + ' shown ' + shown + ' area ' + ai);
+      await X.ctx.close();
+    }
+  }
+
   await b.close();
   console.log(R.join('\n')); const f = R.filter(x => x.startsWith('FAIL')).length; console.log(f ? 'FAILS: ' + f : 'ALL PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.log(R.join('\n')); console.log('CRASH', e); process.exit(2); });
