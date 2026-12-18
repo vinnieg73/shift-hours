@@ -681,6 +681,8 @@ details.help li::marker { color: var(--ink-3); }
   .entry .hint { display: none; }
   .entry:has(.times .tin:focus) .hint, .entry:has(#startIn:placeholder-shown):has(#endIn:placeholder-shown) .hint { display: block; }
   .hmu { display: none; }
+  /* the calculator's keys are thumb-sized on a phone: 44px, like the AM/PM and break keys beside them */
+  #form .key, #form .copy, #form .ghost { height: 44px; }
   .settings .srow > .seg { flex: 1 1 100%; }
   /* timecard: AM/PM is one key that flips when tapped */
   .wrow .seg.ap button[aria-pressed="false"] { display: none; }

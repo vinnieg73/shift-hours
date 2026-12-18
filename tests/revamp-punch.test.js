@@ -265,6 +265,8 @@ function genCase() {
     const g = await A.p.evaluate(() => { const q = s => document.querySelector(s).getBoundingClientRect(); const r = q('#form .result'), d = q('#dial'), a = q('.addrow'), c = q('.strip .cell'); return { gap: r.bottom - d.bottom, after: d.top - a.bottom, cell: c.height, pad: parseFloat(getComputedStyle(document.querySelector('#form .result')).paddingBottom) }; });
     if (+w >= 900) ok('desktop: the strip ends at the panel padding, cells 30px tall', Math.abs(g.gap - g.pad) < 2 && g.cell === 30, JSON.stringify(g));
     else ok('phone: the strip follows Add to day as before, cells 22px', Math.abs(g.after - 14) < 2 && g.cell === 22, JSON.stringify(g));
+    const hs = await A.p.$$eval('#punch, #clear, #copyDec, #copyHm, #addWeek', l => l.map(e => e.id + ':' + e.getBoundingClientRect().height));
+    if (mobile === '1') ok('phone: Punch, Clear, both Copy keys and Add are 44px tall', hs.every(x => +x.split(':')[1] >= 44), hs.join(' '));
     noErr('10', A); await A.ctx.close();
   }
 
