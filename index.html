@@ -1220,7 +1220,8 @@ details.help li::marker { color: var(--ink-3); }
     const a0 = a, b0 = b;
     a = ra % 1440; b = rb % 1440;
     const gross = rb - ra;
-    if (!gross) out.notes.push(sameNote(a0, b0));
+    // the minute just after Punch in is not a mistake to point out
+    if (!gross && !S.live) out.notes.push(sameNote(a0, b0));
     const dz = gross && gross < 1440 ? clockChange(a0, b0) : 0;
     // an end in the repeated hour that reads earlier than the start wrapped round the day: the real time is under an hour
     // (only then: with no clock change a whole day, 0:00 to 24:00, is a whole day)
@@ -1698,8 +1699,10 @@ details.help li::marker { color: var(--ink-3); }
     // punch strip
     drawStrip(r.a != null ? r : null); nowMark();
     if (r.a != null) {
-      $('dial').setAttribute('aria-label', '24-hour card: ' + clock(r.a, S.fmt) + ' to ' + endClock(r.b, S.fmt, r.full) + ', ' + hhmm(r.gross) + ' on site' + (r.breaks.length ? ', ' + plural(r.breaks.length, 'break') + ' shown' : ''));
-      $('spanText').textContent = clock(r.a, S.fmt) + ' → ' + endClock(r.b, S.fmt, r.full);
+      // while on the clock the end is "now", not a time that was typed
+      const to = S.live ? 'now' : endClock(r.b, S.fmt, r.full);
+      $('dial').setAttribute('aria-label', '24-hour card: ' + clock(r.a, S.fmt) + ' to ' + to + ', ' + hhmm(r.gross) + ' on site' + (r.breaks.length ? ', ' + plural(r.breaks.length, 'break') + ' shown' : ''));
+      $('spanText').textContent = clock(r.a, S.fmt) + ' → ' + to;
     } else {
       $('dial').setAttribute('aria-label', '24-hour card of the shift'); $('spanText').textContent = '';
     }

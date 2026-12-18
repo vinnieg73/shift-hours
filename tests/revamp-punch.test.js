@@ -154,6 +154,24 @@ function genCase() {
     noErr('4', A); await A.ctx.close();
   }
 
+  // ---- 5: right after Punch in there is no "same time, so 0 hours" note, and the strip line ends at "now" ----
+  {
+    const A = await mk({ [HK]: hours() }, { clock: new Date('2026-12-17T08:45:00') });
+    await A.p.goto(base); await A.p.waitForTimeout(200);
+    await tap(A.p, '#punch'); await A.p.waitForTimeout(50);
+    ok('just punched in: no note about the same time', !/same time/.test(await T(A.p, '#badges')), await T(A.p, '#badges'));
+    ok('the strip line reads 8:45 AM → now', (await T(A.p, '#spanText')) === '8:45 AM → now', await T(A.p, '#spanText'));
+    await A.p.clock.runFor(30 * 60e3); await A.p.waitForTimeout(50);
+    ok('half an hour on: 0.50, still → now', (await T(A.p, '#hm')).startsWith('0.50') && (await T(A.p, '#spanText')) === '8:45 AM → now', await T(A.p, '#hm') + ' ' + await T(A.p, '#spanText'));
+    await tap(A.p, '#punch'); await A.p.waitForTimeout(50);
+    ok('punched out: the line shows the end time', (await T(A.p, '#spanText')) === '8:45 AM → 9:15 AM', await T(A.p, '#spanText'));
+    // a typed shift with the same start and end still says so
+    await A.p.fill('#endIn', '845'); await A.p.locator('#endIn').blur();
+    await A.p.evaluate(() => document.getElementById('endIn-am').click());
+    ok('typed 8:45 to 8:45 still gets the same-time note', /same time/.test(await T(A.p, '#badges')), await T(A.p, '#badges'));
+    noErr('5', A); await A.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);
