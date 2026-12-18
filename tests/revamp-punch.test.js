@@ -270,6 +270,19 @@ function genCase() {
     noErr('10', A); await A.ctx.close();
   }
 
+  // ---- 11: with no total the h:mm line is one quiet dash, not a black dash and "— min" ----
+  {
+    const A = await mk({ [HK]: hours({ nBreaks: 1, start: { v: '845', ap: 'am' }, end: { v: '517', ap: 'pm' }, br: [{ min: '30x', s: { v: '', ap: 'pm' }, e: { v: '', ap: 'pm' } }, br(), br()] }) });
+    await A.p.goto(base); await A.p.waitForTimeout(200);
+    const st = () => A.p.evaluate(() => { const c = e => getComputedStyle(document.getElementById(e)); return { hm2: c('hm2').color, unit: c('hm').color, mx: getComputedStyle(document.querySelector('.mx')).visibility, txt: document.getElementById('hm2').textContent }; });
+    const x = await st();
+    ok('paused total: the h:mm dash is grey like the big one, and "— min" is hidden', x.txt === '—' && x.hm2 === x.unit && x.mx === 'hidden', JSON.stringify(x));
+    await A.p.fill('#bmin0', '30');
+    const y = await st();
+    ok('fixed: the h:mm line is back in ink with its minutes', y.txt === '8:02' && y.hm2 !== y.unit && y.mx === 'visible', JSON.stringify(y));
+    noErr('11', A); await A.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);

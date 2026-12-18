@@ -269,6 +269,9 @@ details.help li::marker { color: var(--ink-3); }
 #hm.idle::before { content: "0.00"; content: "0.00" / ""; color: var(--ghost); }
 #hm.idle::after { content: "hrs"; content: "hrs" / ""; margin-left: 8px; font: 500 15px/1 var(--mono); letter-spacing: 0; color: var(--ink-3); }
 .readout.idle .hm2 { color: var(--ink-3); }
+/* no total (a bad or paused entry): one quiet dash per line, not a black dash and "— min" */
+.readout.none .hm2 { color: var(--ink-3); }
+.readout.none .mx { visibility: hidden; }
 
 /* Copy: keycaps, equal weight; flips to a check */
 .copy { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 40px; min-width: 84px; padding: 0 12px; border: 1px solid var(--rule-strong); border-radius: var(--rc); background: var(--raise); color: var(--ink-2); font: 500 13px var(--sans); white-space: nowrap; box-shadow: 0 1px 0 var(--lip); transition: transform .08s, box-shadow .08s, color .15s, border-color .15s; }
@@ -1701,7 +1704,7 @@ details.help li::marker { color: var(--ink-3); }
     setBig(ok ? (t / 60).toFixed(2) : '—', ok);
     // nothing typed: a faint 0.00 placeholder instead of a dash
     const idle = !ok && !String(S.start.v || '').trim() && !String(S.end.v || '').trim() && !r.block && !errs.length;
-    $('hm').classList.toggle('idle', idle); $('hm').closest('.readout').classList.toggle('idle', idle);
+    $('hm').classList.toggle('idle', idle); $('hm').closest('.readout').classList.toggle('idle', idle); $('hm').closest('.readout').classList.toggle('none', !ok && !idle);
     $('hm2').textContent = ok ? hhmm(t) : idle ? '0:00' : '—';
     $('dec').textContent = ok ? (t / 60).toFixed(2) : '—';
     $('mins').textContent = ok ? t.toLocaleString() : idle ? '0' : '—';
