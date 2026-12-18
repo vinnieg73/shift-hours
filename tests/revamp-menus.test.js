@@ -148,6 +148,17 @@ const NOW = new Date('2026-12-17T15:40:00');
     ok('6: no page errors', !X.errs.length, X.errs.join(' | ')); await X.ctx.close();
   }
 
+  // ---- 7: an open Help shows an upright minus key, not a tilted diamond ----
+  {
+    const X = await mk({ [HK]: hours() });
+    await X.p.goto(base); await X.p.waitForTimeout(200);
+    await tap(X.p, '#howDisc > summary'); await X.p.waitForTimeout(400);
+    const k = await X.p.evaluate(() => { const c = getComputedStyle(document.querySelector('#howDisc > summary'), '::after'); return [c.transform, c.content]; });
+    ok('Help opens on a tap of its line', await X.p.$eval('#howDisc', e => e.open));
+    ok('its key is upright and reads minus', k[0] === 'none' && k[1] === '"\u2212"', k.join(' '));
+    ok('7: no page errors', !X.errs.length, X.errs.join(' | ')); await X.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);
