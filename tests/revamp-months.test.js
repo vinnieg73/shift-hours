@@ -132,6 +132,22 @@ const phone = mobile === '1';
     ok('5: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
   });
 
+  // ---- 6: what a screen reader hears: the calendar's name describes it, this month's tile says so ----
+  await guard(6, async () => {
+    const A = await mk({}, { clock: NOW });
+    await A.p.goto(base + '#months'); await A.p.clock.runFor(300);
+    const lab = () => A.p.getAttribute('#moCal', 'aria-label');
+    ok('calendar name: workdays, weekend days, today and the holiday with its day', (await lab()) === 'Calendar of December 2026: 23 workdays, Monday to Friday, and 8 weekend days. Today is Thursday the 17th. Federal holiday, still 8 hours: Christmas Day, Friday the 25th.', await lab());
+    await A.p.evaluate(() => window.__months.go(2027, 0));
+    ok('January 2027 (two holidays, no today)', (await lab()) === 'Calendar of January 2027: 21 workdays, Monday to Friday, and 10 weekend days. Federal holidays, still 8 hours: New Year\'s Day, Friday the 1st; Martin Luther King Jr. Day, Monday the 18th.', await lab());
+    await A.p.evaluate(() => window.__months.go(2026, 2));
+    ok('March 2026 (no holiday)', (await lab()) === 'Calendar of March 2026: 22 workdays, Monday to Friday, and 9 weekend days.', await lab());
+    const tiles = await A.p.$$eval('#moMonths .mo', l => l.filter(e => /this month/.test(e.getAttribute('aria-label'))).map(e => e.getAttribute('aria-label')));
+    ok('only the December tile says "this month"', tiles.length === 1 && tiles[0] === 'December 2026, 184 hours, this month', tiles.join(' | '));
+    ok('the year\'s holiday list is a named group', (await A.p.getAttribute('#moYHols', 'role')) === 'group');
+    ok('6: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
+  });
+
   console.log(R.join('\n'));
   await b.close();
   process.exit(R.some(r => r.startsWith('FAIL')) ? 1 : 0);

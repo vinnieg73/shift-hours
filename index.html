@@ -1102,7 +1102,7 @@ details.help li::marker { color: var(--ink-3); }
       <div class="whead"><div class="ynav"><button type="button" class="mstep ys" id="moYPrev" aria-label="Previous year"></button><span class="label" id="moYearTitle">2026 by month</span><button type="button" class="mstep ys nx" id="moYNext" aria-label="Next year"></button></div><span class="ytot" id="moYTot"></span></div>
       <div class="months" id="moMonths"></div>
       <p class="ysub" id="moYSub"></p>
-      <div class="yhols" id="moYHols" aria-label="Federal holidays this year"></div>
+      <div class="yhols" id="moYHols" role="group" aria-label="Federal holidays this year"></div>
       <details class="help" id="moHelp">
         <summary>How months work</summary>
         <div class="hbody">
@@ -2063,14 +2063,19 @@ details.help li::marker { color: var(--ink-3); }
       h += '<span class="d' + (w ? ' w' : '') + (r.hset.has(d) ? ' h' : '') + (isNow && d === T.d ? ' now' : '') + '" aria-hidden="true">' + d + '</span>';
     }
     $('moCal').innerHTML = h;
-    $('moCal').setAttribute('aria-label', MN[M] + ' ' + Y + ': ' + r.work + ' workdays' + (r.hol.length ? ', including ' + r.hol.map(x => x.name).join(', ') : ''));
+    // the calendar is one picture to a screen reader, so its name says what the picture shows
+    const DL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const ord = d => d + (d % 10 === 1 && d !== 11 ? 'st' : d % 10 === 2 && d !== 12 ? 'nd' : d % 10 === 3 && d !== 13 ? 'rd' : 'th');
+    const day = d => DL[new Date(Y, M, d).getDay()] + ' the ' + ord(d);
+    $('moCal').setAttribute('aria-label', 'Calendar of ' + MN[M] + ' ' + Y + ': ' + r.work + ' workdays, Monday to Friday, and ' + (r.n - r.work) + ' weekend days.' +
+      (isNow ? ' Today is ' + day(T.d) + '.' : '') + (r.hol.length ? ' Federal ' + (r.hol.length === 1 ? 'holiday' : 'holidays') + ', still 8 hours: ' + r.hol.map(x => x.name + ', ' + day(x.d)).join('; ') + '.' : ''));
     $('moHols').innerHTML = r.hol.map(x => holRow(x, false)).join('');
     // the year
     let tot = 0, wk = 0;
     $('moYearTitle').textContent = Y + ' by month';
     $('moMonths').innerHTML = MN.map((n, i) => {
       const x = month(Y, i); tot += x.hrs; wk += x.work;
-      return '<button type="button" class="mo' + (Y === T.y && i === T.m ? ' now' : '') + '" data-m="' + i + '" aria-current="' + (i === M) + '" aria-label="' + n + ' ' + Y + ', ' + x.hrs + ' hours"><span>' + n.slice(0, 3) + '</span><b>' + x.hrs + '</b></button>';
+      return '<button type="button" class="mo' + (Y === T.y && i === T.m ? ' now' : '') + '" data-m="' + i + '" aria-current="' + (i === M) + '" aria-label="' + n + ' ' + Y + ', ' + x.hrs + ' hours' + (Y === T.y && i === T.m ? ', this month' : '') + '"><span>' + n.slice(0, 3) + '</span><b>' + x.hrs + '</b></button>';
     }).join('');
     $('moYTot').textContent = fmtN(tot) + ' hrs';
     $('moYSub').textContent = wk + ' workdays, ' + holidays(Y).length + ' of them federal holidays';
