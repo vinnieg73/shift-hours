@@ -1,0 +1,129 @@
+// Checks for the 2026-12-18 revamp of the punch and shift part of the Hours view.
+// usage: node tests/revamp-punch.test.js <base> <w> <h> <mobile 0/1> <scheme>
+process.env.TZ = 'America/New_York'; // the dates below are wall-clock times there, like the browser's timezoneId
+const { chromium } = require('playwright');
+const [base = 'http://127.0.0.1:8851/', w = '402', h = '874', mobile = '1', scheme = 'light'] = process.argv.slice(2);
+const R = []; const ok = (n, c, i) => R.push((c ? 'PASS ' : 'FAIL ') + n + (i !== undefined ? '  [' + i + ']' : ''));
+const HK = 'shift-hours-v1';
+const blank = () => ({ s: { v: '', ap: 'am' }, e: { v: '', ap: 'pm' }, brk: '', adj: 0 });
+const br = () => ({ min: '', s: { v: '', ap: 'pm' }, e: { v: '', ap: 'pm' } });
+const hours = (o = {}) => Object.assign({ fmt: '12', nBreaks: 0, breakMode: 'min', round: 0, roundBreaks: 1, start: { v: '', ap: 'am' }, end: { v: '', ap: 'pm' }, liveAt: 0, live: false, outAt: 0, br: [br(), br(), br()], week: Array.from({ length: 7 }, blank) }, o);
+
+// ---- a plain reference for the shift math, written apart from the page ----
+// A shift is a stretch of real minutes: it starts at a and lasts until the next time the clock reads b
+// (the same reading is no time at all; 0:00 to 24:00 is a whole day). Rounding moves each end on that line.
+// A break given as times takes off every minute of the shift whose clock reading falls inside it.
+let seed = 20261218; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+const pick = a => a[Math.floor(rnd() * a.length)], int = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1));
+const refRound = (m, step) => { if (!step) return m; const r = ((m % step) + step) % step; return r < step / 2 ? m - r : m - r + step; };
+const FRACS = ['5', '25', '75', '1', '33', '999', '01', '0', '50', '05', '7'];
+// one time: what to type, and the minute of the day it means
+function genTime(fmt, end) {
+  const m0 = int(0, 59), style = pick(['digits', 'digits', 'colon', 'pad', 'dec', 'hour']);
+  if (fmt === '24') {
+    if (end && rnd() < .04) return { v: pick(['2400', '24:00', '24']), ap: 'am', min: 1440 };
+    const hh = int(0, 23);
+    if (style === 'dec') { const f = pick(FRACS); return { v: hh + '.' + f, ap: 'am', min: hh * 60 + Math.min(59, Math.round(+('0.' + f) * 60)) }; }
+    if (style === 'hour') return { v: String(hh), ap: 'am', min: hh * 60 };
+    const mm = String(m0).padStart(2, '0');
+    return { v: style === 'colon' ? hh + ':' + mm : String(hh).padStart(2, '0') + mm, ap: 'am', min: hh * 60 + m0 };
+  }
+  const hh = int(1, 12), ap = pick(['am', 'pm']), base = ((hh % 12) + (ap === 'pm' ? 12 : 0)) * 60;
+  if (style === 'dec') { const f = pick(FRACS); return { v: hh + '.' + f, ap, min: base + Math.min(59, Math.round(+('0.' + f) * 60)) }; }
+  if (style === 'hour') return { v: String(hh), ap, min: base };
+  const mm = String(m0).padStart(2, '0');
+  return { v: style === 'colon' ? hh + ':' + mm : style === 'pad' && hh < 10 ? '0' + hh + mm : hh + mm, ap, min: base + m0 };
+}
+function refCompute(c) {
+  const { a, b, round, roundBreaks } = c;
+  const A = a % 1440, len = b === a ? 0 : (b === 1440 && a === 0) ? 1440 : ((b - a) % 1440 + 1440) % 1440;
+  const RA = refRound(A, round), RB = refRound(A + len, round);
+  const gross = Math.max(0, RB - RA);
+  let brk = 0, block = false;
+  if (c.mode === 'min') c.mins.forEach(s => { if (s === '') return; if (!/^\d+$/.test(s) || +s > 1440) block = true; else brk += round && roundBreaks ? refRound(+s, round) : +s; });
+  else {
+    const iv = [];
+    c.times.forEach(([x, y]) => { if (x == null && y == null) return; if (x == null || y == null) { block = true; return; } if (round && roundBreaks) { x = refRound(x, round) % 1440; y = refRound(y, round) % 1440; } x %= 1440; y %= 1440; if (x !== y) iv.push([x, ((y - x) % 1440 + 1440) % 1440]); });
+    for (let t = RA; t < RB; t++) { const k = ((t % 1440) + 1440) % 1440; if (iv.some(([x, l]) => ((k - x) % 1440 + 1440) % 1440 < l)) brk++; }
+  }
+  return { gross, brk, block, total: block ? null : gross - brk };
+}
+function genCase() {
+  const fmt = pick(['12', '24']), round = pick([0, 0, 5, 6, 15]), roundBreaks = pick([0, 1]);
+  const s = genTime(fmt, false), e = genTime(fmt, true), n = pick([0, 0, 1, 2, 3]), mode = pick(['min', 'time']);
+  const br = [], mins = [], times = [];
+  for (let i = 0; i < 3; i++) {
+    const m = pick(['', '15', '30', '45', '60', String(int(0, 120)), '7', '8', String(int(200, 900))]);
+    let x = genTime(fmt, false), y = genTime(fmt, false);
+    // most breaks sit inside the shift, some anywhere (outside, overlapping, wrapping midnight)
+    if (rnd() < .6) { const off = int(0, 600), l = int(1, 90), toS = (mm) => { mm = ((mm % 1440) + 1440) % 1440; const hh = Math.floor(mm / 60), mi = mm % 60; return fmt === '24' ? { v: String(hh).padStart(2, '0') + String(mi).padStart(2, '0'), ap: 'am', min: mm } : { v: ((hh % 12) || 12) + String(mi).padStart(2, '0'), ap: hh < 12 ? 'am' : 'pm', min: mm }; }; x = toS(s.min + off); y = toS(s.min + off + l); }
+    const half = rnd() < .05 ? pick(['s', 'e']) : '';
+    br.push({ min: m, s: { v: half === 's' ? '' : x.v, ap: x.ap }, e: { v: half === 'e' ? '' : y.v, ap: y.ap } });
+    if (i < n) { mins.push(m); times.push([half === 's' ? null : x.min, half === 'e' ? null : y.min]); }
+  }
+  return { st: { fmt, round, roundBreaks, nBreaks: n, breakMode: mode, start: { v: s.v, ap: s.ap }, end: { v: e.v, ap: e.ap }, br }, ref: refCompute({ a: s.min, b: e.min, round, roundBreaks, mode, mins, times }) };
+}
+
+(async () => {
+  const b = await chromium.launch();
+  const mk = async (seedState, o = {}) => {
+    const ctx = await b.newContext({ viewport: { width: o.w || +w, height: +h }, isMobile: mobile === '1', hasTouch: mobile === '1', colorScheme: scheme, serviceWorkers: 'block', timezoneId: 'America/New_York' });
+    await ctx.route('**/beacon.min.js', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+    if (seedState) await ctx.addInitScript(S => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.clear(); Object.entries(S).forEach(([k, v]) => localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v))); } }, seedState);
+    const p = await ctx.newPage(); const errs = [];
+    p.on('pageerror', e => errs.push('pageerror ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push('console ' + m.text()); });
+    if (o.clock) await p.clock.install({ time: o.clock });
+    return { ctx, p, errs };
+  };
+  const T = (p, sel) => p.$eval(sel, e => e.textContent.trim());
+  const V = (p, sel) => p.$eval(sel, e => e.value);
+  const tap = (p, sel) => (mobile === '1' ? p.tap(sel) : p.click(sel));
+  const stored = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem(k)), k);
+  const noErr = (tag, x) => ok(tag + ': no page errors', !x.errs.length, x.errs.join(' | '));
+
+  // ---- 1: the page's shift math agrees with the plain reference over thousands of shifts ----
+  {
+    const A = await mk(null);
+    await A.p.goto(base); await A.p.waitForTimeout(200);
+    const cases = Array.from({ length: 6000 }, genCase);
+    const got = await A.p.evaluate(list => {
+      const H = window.__hours, S = H.S, keep = JSON.stringify(S);
+      const res = list.map(c => {
+        Object.assign(S, { fmt: c.fmt, round: c.round, roundBreaks: c.roundBreaks, nBreaks: c.nBreaks, breakMode: c.breakMode, start: c.start, end: c.end, br: c.br, live: false, liveAt: 0, outAt: 0 });
+        const r = H.compute();
+        return { gross: r.gross, brk: r.brk, block: !!r.block, total: r.total, neg: !!r.errs.total, errs: Object.keys(r.errs).filter(k => k !== 'total'), pieces: (r.breaks || []).reduce((s, x) => s + x.len, 0) };
+      });
+      Object.assign(S, JSON.parse(keep));
+      return res;
+    }, cases.map(c => c.st));
+    const bad = [];
+    got.forEach((g, i) => {
+      const r = cases[i].ref, c = cases[i].st;
+      const why = g.errs.length ? 'field error ' + g.errs.join(',')
+        : g.gross !== r.gross ? 'gross ' + g.gross + ' vs ' + r.gross
+        : g.block !== r.block ? 'block ' + g.block + ' vs ' + r.block
+        : !r.block && g.total !== r.total ? 'total ' + g.total + ' vs ' + r.total
+        : !r.block && g.neg !== (r.total < 0) ? 'negative flag'
+        : !r.block && c.breakMode === 'time' && g.pieces !== g.brk ? 'pieces ' + g.pieces + ' vs ' + g.brk : '';
+      if (why) bad.push(why + ' :: ' + JSON.stringify({ fmt: c.fmt, round: c.round, rb: c.roundBreaks, s: c.start, e: c.end, n: c.nBreaks, mode: c.breakMode, br: c.br.slice(0, c.nBreaks) }));
+    });
+    ok('6000 generated shifts: the page agrees with the reference', !bad.length, bad.length + ' differ; first: ' + bad.slice(0, 3).join(' || '));
+    noErr('1', A); await A.ctx.close();
+  }
+
+  // ---- 2: a whole day, 0:00 to 24:00, is 24 hours (it showed 0.00) ----
+  {
+    const A = await mk({ [HK]: hours({ fmt: '24', start: { v: '0000', ap: 'am' }, end: { v: '2400', ap: 'am' } }) });
+    await A.p.goto(base); await A.p.waitForTimeout(200);
+    ok('0000 to 2400 reads 24.00', (await T(A.p, '#hm')).startsWith('24.00') && (await T(A.p, '#hm2')) === '24:00', await T(A.p, '#hm'));
+    ok('and its strip line says 00:00 to 24:00', (await T(A.p, '#spanText')) === '00:00 → 24:00', await T(A.p, '#spanText'));
+    await A.p.evaluate(() => { document.querySelector('#breakCount button[data-n="1"]').click(); });
+    await A.p.fill('#bmin0', '30');
+    ok('with a 30 minute break, 23.50', (await T(A.p, '#hm')).startsWith('23.50'), await T(A.p, '#hm'));
+    noErr('2', A); await A.ctx.close();
+  }
+
+  await b.close();
+  console.log(R.join('\n'));
+  process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);
+})().catch(e => { console.log(R.join('\n')); console.log('CRASH ' + (e && e.stack || e)); process.exit(1); });
