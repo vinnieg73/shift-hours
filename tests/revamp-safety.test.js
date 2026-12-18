@@ -319,6 +319,50 @@ const lost = (was, now, skip = []) => { const a = leaves(was), b = leaves(now); 
     ok('8: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
   }
 
+  // ---- 9: storage turned off: the page still works and says in words that nothing is kept ----
+  {
+    const A = await mk();
+    await A.ctx.addInitScript(() => { const deny = { get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } }; Object.defineProperty(window, 'localStorage', deny); Object.defineProperty(window, 'sessionStorage', deny); });
+    await A.p.goto(base); await A.p.waitForTimeout(400);
+    await A.p.fill('#startIn', '900'); await A.p.fill('#endIn', '500'); await A.p.waitForTimeout(400);
+    ok('9 storage off: the page still adds up', (await T(A.p, '#hm')).startsWith('8.00'), await T(A.p, '#hm'));
+    ok('9 and the card says the changes are not being saved', /not saving your changes/.test(await T(A.p, '#dataMsg')), await T(A.p, '#dataMsg'));
+    await A.p.click('#bkSave'); const m1 = await T(A.p, '#dataMsg');
+    await A.p.click('#bkMove'); const m2 = await T(A.p, '#dataMsg');
+    await A.p.setInputFiles('#bkFile', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'shift-hours', v: 1, hours: { start: { v: '700', ap: 'am' } } })) });
+    await waitIn(A.p); await A.p.click('#inYes'); await A.p.waitForTimeout(300); const m3 = await T(A.p, '#dataMsg');
+    ok('9 Save backup, Move and Restore each say why they can\'t', /^Can’t back up/.test(m1) && /^Can’t move your data/.test(m2) && /^Nothing was changed/.test(m3) && (await A.p.inputValue('#startIn')) === '900', [m1, m2, m3].join(' / '));
+    await A.p.evaluate(() => document.querySelector('#viewSeg [data-v="pd"]').click()); await A.p.waitForTimeout(300);
+    await A.p.evaluate(() => document.querySelector('#viewSeg [data-v="mo"]').click()); await A.p.waitForTimeout(200);
+    ok('9: no page errors with storage off', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
+  }
+
+  // ---- 10: two tabs: a restore in one shows in the other, which writes nothing old back; a tab left in the background takes the newer week ----
+  {
+    const A = await mk();
+    // a tab the browser has frozen in the background gets no storage events: window.__mute stands in for that
+    await A.ctx.addInitScript(() => { const add = window.addEventListener; window.addEventListener = function (t, f, o) { if (t === 'storage') { const g = f; f = e => { if (!window.__mute) g(e); }; } return add.call(this, t, f, o); }; });
+    const H = { fmt: '12', nBreaks: 0, breakMode: 'min', round: 0, roundBreaks: 1, start: { v: '800', ap: 'am' }, end: { v: '400', ap: 'pm' }, live: true, liveAt: Date.now() - 3600e3, outAt: 0, br: [blankBr(), blankBr(), blankBr()], week: [day('800', '400', ''), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', '')] };
+    await seed(A.p, { [HK]: H }); await A.p.goto(base); await A.p.waitForTimeout(300);
+    const B = await A.ctx.newPage(); await B.goto(base); await B.waitForTimeout(300);
+    const R2 = JSON.parse(JSON.stringify(H)); R2.live = false; R2.liveAt = 0; R2.start.v = '615'; R2.end.v = '245'; R2.week[3] = day('615', '245', '30');
+    await A.p.setInputFiles('#bkFile', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'shift-hours', v: 1, hours: R2 })) });
+    const ask = (await waitIn(A.p), await T(A.p, '#inText'));
+    ok('10 a restore over a live punch says it replaces the running punch clock', /the running punch clock/.test(ask), ask);
+    await replace(A.p);
+    await B.waitForTimeout(600); await B.evaluate(() => { window.__hours.tickLive(); dispatchEvent(new Event('pagehide')); }); await B.waitForTimeout(400);
+    const both = await A.p.evaluate(HK => [document.getElementById('startIn').value, JSON.parse(localStorage.getItem(HK)).start.v, JSON.parse(localStorage.getItem(HK)).live], HK);
+    ok('10 the other tab shows the restored week and saves nothing old over it', (await B.inputValue('#startIn')) === '615' && (await B.inputValue('#w3s')) === '615' && both[0] === '615' && both[1] === '615' && both[2] === false, JSON.stringify(both) + ' B ' + await B.inputValue('#startIn'));
+    // B goes to the background, the week changes elsewhere, B comes back
+    await B.evaluate(() => { window.__mute = true; Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+    await A.p.evaluate(HK => { const x = JSON.parse(localStorage.getItem(HK)); x.week[5] = { s: { v: '900', ap: 'am' }, e: { v: '500', ap: 'pm' }, brk: '', adj: 0 }; localStorage.setItem(HK, JSON.stringify(x)); }, HK); await A.p.waitForTimeout(400);
+    const asleep = await B.inputValue('#w5s').catch(() => '');
+    await B.evaluate(() => { window.__mute = false; Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); dispatchEvent(new Event('pagehide')); });
+    await B.waitForTimeout(300);
+    ok('10 a background tab that comes back takes the newer week and keeps it', asleep !== '900' && (await B.inputValue('#w5s')) === '900' && (await stored(A.p, HK)).week[5].s.v === '900', await B.inputValue('#w5s'));
+    ok('10: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);
