@@ -915,7 +915,7 @@ details.help li::marker { color: var(--ink-3); }
         </div>
         <button type="button" class="copy" id="copyWeek" aria-label="Copy week total decimal hours">Copy</button>
       </div>
-      <p class="wwarn" id="wWarn" role="status" hidden></p>
+      <p class="wwarn" id="wWarn" hidden></p>
     </div>
   </section>
   <section class="card data" aria-labelledby="dataTitle">
@@ -1439,11 +1439,12 @@ details.help li::marker { color: var(--ink-3); }
       const sum = mk('button', 'wsum', 'wd' + i);
       sum.type = 'button'; sum.setAttribute('aria-expanded', 'false'); sum.setAttribute('aria-controls', 'wed' + i);
       sum.innerHTML = '<span class="wday">' + DAYS[i] + '</span><span class="wt" id="wt' + i + '"></span><span class="wbk" id="wbk' + i + '"></span><span class="wh" id="wh' + i + '"></span>';
-      const done = mk('button', 'ghost wdone', 'wdone' + i); done.type = 'button'; done.textContent = 'Done'; done.setAttribute('aria-label', 'Done with ' + DAYS[i]);
+      // spoken names use the whole day name: a screen reader says "Mon" as a word
+      const done = mk('button', 'ghost wdone', 'wdone' + i); done.type = 'button'; done.textContent = 'Done'; done.setAttribute('aria-label', 'Done with ' + FULLDAY[i]);
       row.appendChild(sum);
-      const ed = mk('div', 'wedit', 'wed' + i); ed.setAttribute('role', 'group'); ed.setAttribute('aria-label', DAYS[i] + ' times');
+      const ed = mk('div', 'wedit', 'wed' + i); ed.setAttribute('role', 'group'); ed.setAttribute('aria-label', FULLDAY[i] + ' times');
       const lab = (forId, txt, child, cls) => { const w = mk('div', 'wf ' + cls), l = mk('label', 'wlab'); l.htmlFor = forId; l.textContent = txt; w.append(l, child); return w; };
-      const sf = timeField(D.s, id.s, DAYS[i] + ' start', 'wmsg' + i), ef = timeField(D.e, id.e, DAYS[i] + ' end', 'wmsg' + i);
+      const sf = timeField(D.s, id.s, FULLDAY[i] + ' start', 'wmsg' + i), ef = timeField(D.e, id.e, FULLDAY[i] + ' end', 'wmsg' + i);
       [sf, ef].forEach(f => {
         f.querySelector('.tin').placeholder = f === sf ? 'In' : 'Out';
         // on phones only the current AM/PM shows; tapping it flips to the other
@@ -1457,13 +1458,14 @@ details.help li::marker { color: var(--ink-3); }
       const bw = mk('div', 'wbrk');
       const bi = mk('input', 'tin', id.b);
       bi.type = 'text'; bi.inputMode = 'numeric'; bi.setAttribute('enterkeyhint', 'done'); bi.placeholder = '0';
-      bi.value = D.brk; bi.setAttribute('aria-label', DAYS[i] + ' break minutes'); bi.setAttribute('aria-describedby', 'wmsg' + i);
+      bi.value = D.brk; bi.setAttribute('aria-label', FULLDAY[i] + ' break minutes'); bi.setAttribute('aria-describedby', 'wmsg' + i);
       bi.addEventListener('input', () => { D.brk = bi.value; seen.delete(id.b); update(); });
       bi.addEventListener('blur', () => { seen.add(id.b); update(); });
       const u = mk('span', 'unit'); u.textContent = 'min'; u.setAttribute('aria-hidden', 'true');
       bw.append(bi, u); bw.addEventListener('click', e => { if (e.target === bw || e.target === u) bi.focus(); });
       ed.append(lab(id.s, 'In', sf, 'wfs'), lab(id.e, 'Out', ef, 'wfe'), lab(id.b, 'Break', bw, 'wfb'));
-      const m = mk('p', 'wmsg', 'wmsg' + i); m.hidden = true; m.setAttribute('aria-live', 'polite'); ed.append(m, done);
+      // not a live region: every box of the day is described by it, so it is read with the box, not on each keystroke
+      const m = mk('p', 'wmsg', 'wmsg' + i); m.hidden = true; ed.append(m, done);
       row.appendChild(ed);
       box.appendChild(row);
     });
@@ -1485,7 +1487,7 @@ details.help li::marker { color: var(--ink-3); }
   }
   function foldWeekDay(i) {
     if (openDay === i) openDay = -1;
-    renderWeek();
+    const wk = renderWeek();
     const row = $('wr' + i);
     if (row && row.classList.contains('m-edit')) {
       // still unfinished, so it stays open: take the person to what is missing
@@ -1493,6 +1495,10 @@ details.help li::marker { color: var(--ink-3); }
       if (miss) { $(miss).focus(); return; }
     }
     $('wd' + i).focus();
+    // the day is done: say what it counts and where the week stands (the week's lines are not live regions, so typing stays quiet)
+    const r = computeDay(S.week[i]);
+    announce(FULLDAY[i] + ': ' + (r.state === 'ok' ? (r.total / 60).toFixed(2) + ' hours' : 'empty') + '. Week total ' + (wk.sum / 60).toFixed(2) + ' hours'
+      + (wk.left.length ? ', ' + wk.left.map(k => FULLDAY[DAYS.indexOf(k)]).join(' and ') + ' not counted yet' : '') + '.', true);
   }
   const FLD = { s: 'Start', e: 'End', b: 'Break' };
   function renderWeek() {
@@ -1527,9 +1533,11 @@ details.help li::marker { color: var(--ink-3); }
         if ($('wbk' + i).textContent !== bt) $('wbk' + i).textContent = bt;
         sm.setAttribute('aria-expanded', String(mode === 'edit'));
         const dec = r.total != null ? (r.total / 60).toFixed(2) + ' hours' : '';
-        sm.setAttribute('aria-label', mode === 'add' ? 'Add ' + DAYS[i] + ' (' + FULLDAY[i] + ')'
-          : mode === 'fold' ? DAYS[i] + ': ' + clock(toMin(parse(D.s.v, S.fmt), D.s.ap, S.fmt), S.fmt) + ' to ' + clock(toMin(parse(D.e.v, S.fmt), D.e.ap, S.fmt), S.fmt) + (bm ? ', ' + bm + ' minute break' : '') + ', ' + dec + '. Edit'
-          : DAYS[i] + ': ' + (dec || 'not finished'));
+        // the day line's spoken name: the whole day, "today" (the ember dot), and the row's state
+        const nm = FULLDAY[i] + (i === (new Date().getDay() + 6) % 7 ? ', today' : '');
+        sm.setAttribute('aria-label', mode === 'add' ? 'Add ' + nm
+          : mode === 'fold' ? nm + ': ' + clock(toMin(parse(D.s.v, S.fmt), D.s.ap, S.fmt), S.fmt) + ' to ' + clock(toMin(parse(D.e.v, S.fmt), D.e.ap, S.fmt), S.fmt) + (bm ? ', ' + bm + ' minute break' : '') + ', ' + dec + '. Edit'
+          : nm + ': ' + (dec || (r.state === 'bad' ? 'has an error, not counted' : r.state === 'open' ? 'not finished, not counted' : 'empty')));
       }
     });
     $('wDec').textContent = (sum / 60).toFixed(2);
@@ -1657,7 +1665,7 @@ details.help li::marker { color: var(--ink-3); }
   });
   const seen = new Set(['startIn', 'endIn', 'bmin0', 'bmin1', 'bmin2', 'bs0', 'bs1', 'bs2', 'be0', 'be1', 'be2', ...[0, 1, 2, 3, 4, 5, 6].flatMap(i => Object.values(weekIds(i)))]);
   const idOf = k => k === 'start' ? 'startIn' : k === 'end' ? 'endIn' : /^b\d/.test(k) ? 'bmin' + k.slice(1) : k;
-  let annT = 0;
+  let annT = 0, lastAnn = null;
   function announce(txt, now) { clearTimeout(annT); const go = () => { $('status').textContent = txt; }; if (now) go(); else annT = setTimeout(go, 700); }
 
   // ---- other tabs ----
@@ -1730,7 +1738,9 @@ details.help li::marker { color: var(--ink-3); }
     $('copyDec').disabled = $('copyHm').disabled = !ok;
     // Add to day: today's row (or the day you punched in); off while the clock still holds the end time
     $('addWeek').disabled = !ok || S.live; addKey();
-    announce(ok ? (t / 60).toFixed(2) + ' decimal hours, ' + plural(Math.floor(t / 60), 'hour') + ' ' + plural(t % 60, 'minute') : r.block ? 'No total yet: ' + r.block.msg : (Object.values(vis)[0] || ''));
+    // said only when it changes: every render runs this, also a keystroke in the timecard
+    { const at = ok ? (t / 60).toFixed(2) + ' decimal hours, ' + plural(Math.floor(t / 60), 'hour') + ' ' + plural(t % 60, 'minute') : r.block ? 'No total yet: ' + r.block.msg : (Object.values(vis)[0] || '');
+      if (at !== lastAnn) { lastAnn = at; announce(at); } }
     // punch strip
     drawStrip(r.a != null ? r : null); nowMark();
     if (r.a != null) {
@@ -1802,7 +1812,10 @@ details.help li::marker { color: var(--ink-3); }
     $('form').addEventListener('focusout', e => { if (inTimes(e.target)) { clearTimeout(t); t = setTimeout(() => { if (!inTimes(document.activeElement)) entry.classList.remove('typing'); }, 250); } }); }
   // the week: Enter moves to the next box of the open day; from its last box (or Escape) it folds the day
   $('wrows').addEventListener('keydown', e => {
-    const row = e.target.closest && e.target.closest('.wrow'); if (!row || !row.contains(e.target.closest('.wedit'))) return;
+    const row = e.target.closest && e.target.closest('.wrow');
+    // Escape on an open day's own line folds it too
+    if (row && e.key === 'Escape' && e.target.classList.contains('wsum') && row.classList.contains('m-edit')) { e.preventDefault(); foldWeekDay(+row.dataset.i); return; }
+    if (!row || !row.contains(e.target.closest('.wedit'))) return;
     const i = +row.dataset.i;
     if (e.key === 'Escape') { e.preventDefault(); e.target.blur(); foldWeekDay(i); return; }
     if (e.key !== 'Enter' || !e.target.classList.contains('tin')) return;
@@ -1828,7 +1841,7 @@ details.help li::marker { color: var(--ink-3); }
     if (!b.dataset.arm) { b.dataset.arm = '1'; b.textContent = 'Tap again to clear'; clearTimeout(b._t); b._t = setTimeout(() => { delete b.dataset.arm; b.textContent = 'Clear week'; }, 3000); return; }
     clearTimeout(b._t); delete b.dataset.arm; b.textContent = 'Clear week';
     S.week.forEach(D => { D.s.v = ''; D.e.v = ''; D.s.ap = 'am'; D.e.ap = 'pm'; D.brk = ''; D.adj = 0; });
-    openDay = -1; build();
+    openDay = -1; build(); announce('Week cleared', true);
   });
   $('clear').addEventListener('click', () => {
     // on the clock, Clear would also lose the punch-in time, so it takes a second tap (like Clear week)

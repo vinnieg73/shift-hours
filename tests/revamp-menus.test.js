@@ -80,7 +80,7 @@ const NOW = new Date('2026-12-17T15:40:00');
   }
 
   // ---- 4: Back after switching views returns to the first view, then leaves; the address keeps no view hash ----
-  {
+  try { // the page before has no history step: Back leaves it, so this block stops early there
     const X = await mk({ [HK]: hours(), 'shift-hours-view': 'hr' });
     await X.p.goto('about:blank'); // something to go back to
     await X.p.goto(base); await X.p.waitForTimeout(200);
@@ -91,7 +91,7 @@ const NOW = new Date('2026-12-17T15:40:00');
     ok('and the address has no view hash', !(await X.p.evaluate(() => location.hash)), await X.p.evaluate(() => location.href));
     await X.p.goBack(); await X.p.waitForTimeout(200);
     ok('Back opens Hours again, still on this page', !(await X.p.$eval('#hrView', e => e.hidden).catch(() => true)) && (await A(X.p, '#viewSeg [data-v="hr"]', 'aria-selected')) === 'true' && (await X.p.evaluate(() => location.pathname)) === new URL(base).pathname, await X.p.evaluate(() => location.href));
-    ok('and Hours is the remembered view', (await X.p.evaluate(() => localStorage.getItem('shift-hours-view'))) === 'hr');
+    ok('and Hours is the remembered view', (await X.p.evaluate(() => localStorage.getItem('shift-hours-view')).catch(() => null)) === 'hr');
     await X.p.goForward(); await X.p.waitForTimeout(200);
     ok('Forward opens Months again', !(await X.p.$eval('#moView', e => e.hidden)) && (await X.p.evaluate(() => localStorage.getItem('shift-hours-view'))) === 'mo');
     // back on the first view by a tap: the extra step is taken back, so the next Back leaves the page
@@ -105,6 +105,31 @@ const NOW = new Date('2026-12-17T15:40:00');
     await X.p.goBack(); await X.p.waitForTimeout(200);
     ok('Back from there opens Months', !(await X.p.$eval('#moView', e => e.hidden)));
     ok('4: no page errors', !X.errs.length, X.errs.join(' | ')); await X.ctx.close();
+  } catch (e) { ok('4 ran to the end', false, String(e.message).split('\n')[0]); }
+
+  // ---- 5: the timecard speaks whole day names and each row's state, and stays quiet while you type ----
+  {
+    const X = await mk({ [HK]: hours([wk('700', '330', '30'), blank(), blank(), { s: d('645', 'am'), e: d('', 'pm'), brk: '', adj: 0 }, blank(), blank(), blank()]) });
+    await X.p.goto(base); await X.p.waitForTimeout(300);
+    ok('a folded day: whole name, times, break, hours', (await A(X.p, '#wd0', 'aria-label')) === 'Monday: 7:00 AM to 3:30 PM, 30 minute break, 8.00 hours. Edit', await A(X.p, '#wd0', 'aria-label'));
+    ok('an empty day: Add Tuesday', (await A(X.p, '#wd1', 'aria-label')) === 'Add Tuesday', await A(X.p, '#wd1', 'aria-label'));
+    ok('today is named (Thursday), and an unfinished day says it is not counted', (await A(X.p, '#wd3', 'aria-label')) === 'Thursday, today: not finished, not counted', await A(X.p, '#wd3', 'aria-label'));
+    ok('boxes use the whole day name', (await A(X.p, '#w3e', 'aria-label')) === 'Thursday end' && (await A(X.p, '#w3b', 'aria-label')) === 'Thursday break minutes' && (await A(X.p, '#wdone3', 'aria-label')) === 'Done with Thursday');
+    ok('the day notes and the not-counted line are not live regions (each box reads its note)', await X.p.evaluate(() => ![...document.querySelectorAll('#wrows .wmsg, #wWarn')].some(e => e.getAttribute('aria-live') || e.getAttribute('role')) && document.getElementById('w3e').getAttribute('aria-describedby') === 'wmsg3'));
+    await X.p.waitForTimeout(800); await X.p.clock.runFor(1000);
+    const before = await T(X.p, '#status');
+    await X.p.focus('#w3e'); await X.p.keyboard.type('3'); await X.p.clock.runFor(1000); await X.p.waitForTimeout(50);
+    ok('typing in the timecard does not repeat the calculator total', (await T(X.p, '#status')) === before, await T(X.p, '#status'));
+    await X.p.keyboard.type('30'); await X.p.keyboard.press('Enter'); await X.p.keyboard.press('Enter'); await X.p.waitForTimeout(50);
+    ok('Enter through the last box folds the day and keeps focus on its line', (await act(X.p)) === 'wd3' && (await X.p.$eval('#wr3', e => e.classList.contains('m-fold'))), await act(X.p));
+    ok('and the fold says the day and the week', (await T(X.p, '#status')) === 'Thursday: 8.75 hours. Week total 16.75 hours.', await T(X.p, '#status'));
+    await X.p.keyboard.press('Enter'); await X.p.waitForTimeout(50);
+    ok('Enter on the line opens the day at its first box', (await act(X.p)) === 'w3s' && (await A(X.p, '#wd3', 'aria-expanded')) === 'true', await act(X.p));
+    await X.p.focus('#wd3'); await X.p.keyboard.press('Escape'); await X.p.waitForTimeout(50);
+    ok('Escape on the open day\'s own line folds it', (await X.p.$eval('#wr3', e => e.classList.contains('m-fold'))) && (await A(X.p, '#wd3', 'aria-expanded')) === 'false' && (await act(X.p)) === 'wd3');
+    await tap(X.p, '#clearWeek'); await tap(X.p, '#clearWeek'); await X.p.waitForTimeout(50);
+    ok('Clear week says so', (await T(X.p, '#status')) === 'Week cleared', await T(X.p, '#status'));
+    ok('5: no page errors', !X.errs.length, X.errs.join(' | ')); await X.ctx.close();
   }
 
   await b.close();
