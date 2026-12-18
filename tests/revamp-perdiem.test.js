@@ -33,6 +33,19 @@ const NOW = new Date('2026-12-17T15:40:00'); // a Thursday in December, FY 2027
     await done(X, '1');
   }
 
+  // ---- 2: a ZIP+4 finds its ZIP however it is written ----
+  {
+    const X = await open({ 'shift-hours-view': 'pd' });
+    for (const q of ['10001-1234', '10001 1234', '100011234']) {
+      await X.p.fill('#pdQ', ''); await X.p.type('#pdQ', q); await X.p.clock.runFor(50);
+      const s = await X.p.$eval('#pdSug', u => u.hidden ? [] : [...u.querySelectorAll('li[data-i] b')].map(x => x.textContent));
+      ok('ZIP+4 "' + q + '" suggests ZIP 10001', s[0] && s[0].startsWith('10001 ') && (await X.p.$eval('#pdErr', e => e.hidden)), s.join(' | '));
+    }
+    await X.p.keyboard.press('Enter'); await X.p.clock.runFor(50);
+    ok('and Enter picks it', /^10001/.test(await T(X.p, '#pdPlace')), await T(X.p, '#pdPlace'));
+    await done(X, '2');
+  }
+
   await b.close();
   console.log(R.join('\n')); const f = R.filter(x => x.startsWith('FAIL')).length; console.log(f ? 'FAILS: ' + f : 'ALL PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.log(R.join('\n')); console.log('CRASH', e); process.exit(2); });

@@ -2149,7 +2149,8 @@ details.help li::marker { color: var(--ink-3); }
     // "Dayton, OH", "dayton oh", "Dayton Ohio", "45402"
     function parseQ(q) {
       const t = String(q || '').trim();
-      const zm = /^(\d{3,5})(-\d{0,4})?$/.exec(t);
+      // ZIP+4 as printed on mail: "10001-1234", "10001 1234" or "100011234"; the 4 extra digits don't change the rate
+      const zm = /^(\d{3,5})(-\d{0,4})?$/.exec(t) || /^(\d{5})[-\s]?\d{1,4}$/.exec(t);
       if (zm) return { zip: zm[1] };
       const c = t.lastIndexOf(',');
       if (c >= 0) {
