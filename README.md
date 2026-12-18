@@ -6,12 +6,13 @@ No account, no server. Everything you type stays in your own browser.
 
 ## What it does
 
-- **Hours.** Type a start and end time (`845`, `8:45` or `8.75` all work) and get the shift in decimal hours and h:mm. Breaks, overnight shifts, 12 or 24-hour clocks, and time-clock rounding (15, 6 or 5 minutes).
-- **Punch clock.** Punch in and the end time follows the clock until you punch out.
+- **Hours.** Type a start and end time (`845`, `8:45`, `8.75` or `845a` all work) and get the shift in decimal hours and h:mm. Breaks, overnight shifts, 12 or 24-hour clocks, and time-clock rounding (15, 6 or 5 minutes).
+- **Punch clock.** Punch in and the end time follows the clock until you punch out. The browser tab shows the hours so far.
 - **Weekly timecard.** Monday to Sunday with a week total. "Add to day" files the shift you just worked.
-- **Per diem.** Lodging and meal (M&IE) rates for any U.S. city, state or ZIP: GSA rates for the 48 states and DC, Defense Department rates for Alaska, Hawaii and the territories. Optional trip total with meals given taken off.
+- **Per diem.** Lodging and meal (M&IE) rates for any U.S. city, state or ZIP: GSA rates for the 48 states and DC, Defense Department rates for Alaska, Hawaii and the territories. Optional trip total with meals given taken off, and a day-by-day copy for an expense report.
 - **Months.** Working hours in each month at 8 per weekday, with federal holidays marked.
-- **Your data.** Save a backup file, restore it, or move the week to another device with a link or QR code.
+- **Your data.** Save a backup file, restore it, or move everything to another device with a link or QR code. The page says when you last backed up.
+- **Help.** The `?` key in the header opens the help for the tool you are in.
 - **Offline.** After the first visit the page opens with no signal, and it can be added to a phone's home screen.
 
 ## How it is built
@@ -43,6 +44,7 @@ Needs Node, Playwright with Chromium, and Python 3.
 ```sh
 tests/run.sh            # everything: phone and desktop, light and dark
 tests/run.sh smoke      # one test: smoke backup punch oconus audit review months sweep
+                        #   and revamp-punch revamp-menus revamp-perdiem revamp-months revamp-safety revamp-lead
 ```
 
 ## Deploy
