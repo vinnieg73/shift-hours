@@ -58,6 +58,28 @@ const phone = mobile === '1';
     ok('2: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
   }
 
+  // ---- 3: year keys beside "2026 by month" step a whole year, keeping the month ----
+  {
+    const A = await mk({}, { clock: NOW });
+    await A.p.goto(base + '#months'); await A.p.clock.runFor(300);
+    const tap = async sel => { if (phone) await A.p.tap(sel); else await A.p.click(sel); await A.p.clock.runFor(50); };
+    await tap('#moYNext');
+    ok('next year: December 2027, 2027 by month', (await T(A.p, '#moName')) === 'December 2027' && (await T(A.p, '#moYearTitle')) === '2027 by month', await T(A.p, '#moName'));
+    ok('next year: hours and total follow (184, 2,088 hrs)', (await T(A.p, '#moHrs')).startsWith('184') && (await T(A.p, '#moYTot')) === '2,088 hrs', (await T(A.p, '#moHrs')) + ' / ' + (await T(A.p, '#moYTot')));
+    ok('next year: said to a screen reader', /December 2027/.test(await T(A.p, '#moStatus')), await T(A.p, '#moStatus'));
+    await tap('#moYPrev'); await tap('#moYPrev');
+    ok('two years back: December 2025', (await T(A.p, '#moName')) === 'December 2025' && (await T(A.p, '#moYearTitle')) === '2025 by month', await T(A.p, '#moName'));
+    await A.p.$eval('#moYPrev', e => e.scrollIntoView({ block: 'center' }));
+    const keys = await A.p.$$eval('#moYPrev, #moYNext', l => l.map(k => { const r = k.getBoundingClientRect(); const hit = (x, y) => { const e = document.elementFromPoint(x, y); return !!e && (e === k || k.contains(e)); }; return { label: k.getAttribute('aria-label'), w: r.width, hit: hit(r.left - 4, r.top - 4) && hit(r.right + 4, r.bottom + 4) }; }));
+    ok('year keys are named and take a finger 44px wide', keys.length === 2 && keys.every(k => k.label && k.hit), JSON.stringify(keys));
+    for (const vw of [320, +w]) {
+      await A.p.setViewportSize({ width: vw, height: +h }); await A.p.clock.runFor(100);
+      const fit = await A.p.evaluate(() => { const t = document.getElementById('moYTot').getBoundingClientRect(), n = document.getElementById('moYNext').getBoundingClientRect(), c = document.querySelector('#moView .myear').getBoundingClientRect(); return t.left - n.right >= 8 && t.right <= c.right && t.top < n.bottom; });
+      ok(vw + 'px: year keys, title and total share one line', fit);
+    }
+    ok('3: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
+  }
+
   console.log(R.join('\n'));
   await b.close();
   process.exit(R.some(r => r.startsWith('FAIL')) ? 1 : 0);

@@ -673,6 +673,11 @@ details.help li::marker { color: var(--ink-3); }
 /* the year: every month's hours, tap one to open it */
 #moView .whead { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; }
 #moView .ytot { font: 500 14px var(--mono); color: var(--ink-2); white-space: nowrap; }
+/* a year back or on without twelve taps: small keys either side of the year's title, 44px to a finger */
+#moView .ynav { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#moView .mstep.ys { position: relative; width: 32px; height: 32px; }
+#moView .mstep.ys::before { width: 7px; height: 7px; }
+#moView .mstep.ys::after { content: ""; position: absolute; inset: -6px; }
 #moView .months { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; margin-top: 8px; }
 #moView .mo { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 0; height: 52px; padding: 0; border: 0; border-radius: 4px; background: var(--well); box-shadow: inset 0 0 0 1px var(--rule); color: var(--ink); }
 #moView .mo span { font: 500 13px/1 var(--sans); color: var(--ink-3); }
@@ -1094,7 +1099,7 @@ details.help li::marker { color: var(--ink-3); }
       <div class="hols" id="moHols"></div>
     </section>
     <section class="card myear" aria-labelledby="moYearTitle">
-      <div class="whead"><span class="label" id="moYearTitle">2026 by month</span><span class="ytot" id="moYTot"></span></div>
+      <div class="whead"><div class="ynav"><button type="button" class="mstep ys" id="moYPrev" aria-label="Previous year"></button><span class="label" id="moYearTitle">2026 by month</span><button type="button" class="mstep ys nx" id="moYNext" aria-label="Next year"></button></div><span class="ytot" id="moYTot"></span></div>
       <div class="months" id="moMonths"></div>
       <p class="ysub" id="moYSub"></p>
       <div class="yhols" id="moYHols" aria-label="Federal holidays this year"></div>
@@ -2077,6 +2082,8 @@ details.help li::marker { color: var(--ink-3); }
   }
   $('moPrev').addEventListener('click', () => go(Y, M - 1));
   $('moNext').addEventListener('click', () => go(Y, M + 1));
+  $('moYPrev').addEventListener('click', () => go(Y - 1, M));
+  $('moYNext').addEventListener('click', () => go(Y + 1, M));
   $('moToday').addEventListener('click', () => { T = today(); go(T.y, T.m); $('moNext').focus(); });
   $('moMonths').addEventListener('click', e => { const b = e.target.closest('.mo'); if (b) go(Y, +b.dataset.m); });
   $('moCopy').addEventListener('click', () => {
