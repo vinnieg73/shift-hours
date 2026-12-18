@@ -627,6 +627,7 @@ details.help li::marker { color: var(--ink-3); }
 #pdView .dmie b { font: 600 14px/1.1 var(--mono); color: var(--ink); white-space: nowrap; }
 #pdView .dmie span { font-size: 13px; line-height: 1.15; color: var(--ink-3); white-space: nowrap; }
 #pdView .dmie span + span { white-space: normal; }
+#pdView .dcopy { display: flex; justify-content: flex-end; margin-top: 10px; }
 #pdView .trip2 details.help { margin: 12px calc(-1 * var(--pad)) -12px; }
 
 /* ================================================================
@@ -1040,6 +1041,7 @@ details.help li::marker { color: var(--ink-3); }
             <div class="dcols" aria-hidden="true"><span>Day</span><span>Hotel</span><span>Meals given</span><span>M&amp;IE</span></div>
             <div id="pdRows"></div>
           </div>
+          <div class="dcopy"><button type="button" class="copy" id="pdCopyDays">Copy day by day</button></div>
         </details>
       </div>
       <details class="help" id="pdHelp">
@@ -2501,13 +2503,29 @@ details.help li::marker { color: var(--ink-3); }
   $('pdBack').addEventListener('change', e => set(() => { S.back = e.target.value; trimGiven(); }));
   $('pdRows').addEventListener('click', e => { const b = e.target.closest('.mchip'); if (!b) return; set(() => { const g = (Array.isArray(S.given[b.dataset.k]) ? S.given[b.dataset.k] : [false, false, false]).slice(); g[+b.dataset.j] = !g[+b.dataset.j]; S.given[b.dataset.k] = g; }); });
   $('pdClear').addEventListener('click', () => set(() => { S.leave = ''; S.back = ''; S.given = {}; }));
-  $('pdCopy').addEventListener('click', () => {
-    const r = compute(); if (r.err) return;
-    const btn = $('pdCopy'), txt = r.total.toFixed(2); // no thousands comma: number boxes on expense forms refuse "1,094.00"
-    const done = (ok) => { btn.classList.toggle('ok', ok); btn.textContent = ok ? 'Copied' : 'Select to copy'; clearTimeout(btn._t); btn._t = setTimeout(() => { btn.classList.remove('ok'); btn.textContent = 'Copy'; }, 1500); };
+  const copyText = (btn, txt, lab) => {
+    const done = (ok) => { btn.classList.toggle('ok', ok); btn.textContent = ok ? 'Copied' : 'Select to copy'; clearTimeout(btn._t); btn._t = setTimeout(() => { btn.classList.remove('ok'); btn.textContent = lab; }, 1500); };
     const legacy = () => { try { const ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); done(ok); } catch (e) { done(false); } };
     try { navigator.clipboard.writeText(txt).then(() => done(true), legacy); } catch (e) { legacy(); }
+  };
+  $('pdCopy').addEventListener('click', () => {
+    const r = compute(); if (r.err) return;
+    copyText($('pdCopy'), r.total.toFixed(2), 'Copy'); // no thousands comma: number boxes on expense forms refuse "1,094.00"
   });
+  // the day-by-day table as plain text for an expense report: a line a day, tab-separated so it pastes into a sheet as columns
+  function tripText(r) {
+    const ai = area(), A = D.areas[ai], f = dodFile();
+    const src = r.dod ? 'Defense Department rate' + (f ? ', ' + f + ' file' : '') : 'GSA ' + (ai === 0 ? 'standard rate' : 'rate') + ', FY ' + D.fy;
+    const lines = ['Per diem: ' + cur.label + ' (' + (ai === 0 ? 'standard rate area' : A[0] + ', ' + A[1] + ' rate area') + '; ' + src + ')'];
+    r.days.forEach(x => {
+      const g = MEALN.filter((m, j) => x.given[j]);
+      lines.push([DOW[x.d.getDay()] + ' ' + fmtD(x.d, 1), x.night ? 'Hotel ' + usd(x.hotel) : 'No hotel', 'M&IE ' + usd(x.mie),
+        (x.travel ? '75% day' : 'Full day') + (g.length ? ', ' + g.join(' and ').replace(/ and (?=.* and )/, ', ') + ' given' : '')].join('\t'));
+    });
+    lines.push('Total ' + usd(r.total) + ' (hotel ' + usd(r.hotel) + ', M&IE ' + usd(r.total - r.hotel) + ')');
+    return lines.join('\n');
+  }
+  $('pdCopyDays').addEventListener('click', () => { const r = compute(); if (!r.err) copyText($('pdCopyDays'), tripText(r), 'Copy day by day'); });
   $('pdForm').addEventListener('submit', e => e.preventDefault());
   // another tab changed the per diem state
   window.addEventListener('storage', e => {

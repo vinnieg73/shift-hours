@@ -163,6 +163,25 @@ const NOW = new Date('2026-12-17T15:40:00'); // a Thursday in December, FY 2027
     await done(X, '9');
   }
 
+  // ---- 10: Copy day by day puts a plain-text line a day on the clipboard, matching the table ----
+  {
+    const X = await open(trip('VI', 'St Thomas', '2026-12-14', '2026-12-18', { '2026-12-15': [true, false, true], '2026-12-16': [true, true, true] }));
+    const btn = await X.p.$('#pdCopyDays');
+    ok('a Copy day by day key is there', !!btn && (await T(X.p, '#pdCopyDays')) === 'Copy day by day');
+    await X.p.click('#pdCopyDays'); await X.p.clock.runFor(50);
+    const c = (await X.p.evaluate(() => navigator.clipboard.readText())).split('\n');
+    const r = await X.p.evaluate(() => { const r = window.__perdiem.compute(); return { n: r.n, total: r.total, hotel: r.hotel, mie: r.days.map(d => d.mie), hotels: r.days.map(d => d.hotel) }; });
+    const usd = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    ok('first line names the place, rate area and source file', /^Per diem: St Thomas, VI \(St\. Thomas, VI rate area; Defense Department rate, Nov 1, 2026 file\)$/.test(c[0]), c[0]);
+    ok('one tab-separated line a day, with the year', c.length === r.n + 2 && c[1] === 'Mon Dec 14, 2026\tHotel ' + usd(r.hotels[0]) + '\tM&IE ' + usd(r.mie[0]) + '\t75% day', c[1]);
+    ok('meals given are named on their day', c[2].endsWith('\tFull day, breakfast and dinner given') && c[3].endsWith('\tFull day, breakfast, lunch and dinner given'), c[2] + ' / ' + c[3]);
+    ok('the last day has no hotel', c[5].startsWith('Fri Dec 18, 2026\tNo hotel\t'), c[5]);
+    ok('the total line adds up to the page\'s total', c[6] === 'Total ' + usd(r.total) + ' (hotel ' + usd(r.hotel) + ', M&IE ' + usd(r.total - r.hotel) + ')' && usd(r.total) === await T(X.p, '#pdTotal'), c[6]);
+    await X.p.clock.runFor(1600);
+    ok('the key reads Copy day by day again', (await T(X.p, '#pdCopyDays')) === 'Copy day by day', await T(X.p, '#pdCopyDays'));
+    await done(X, '10');
+  }
+
   await b.close();
   console.log(R.join('\n')); const f = R.filter(x => x.startsWith('FAIL')).length; console.log(f ? 'FAILS: ' + f : 'ALL PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.log(R.join('\n')); console.log('CRASH', e); process.exit(2); });
