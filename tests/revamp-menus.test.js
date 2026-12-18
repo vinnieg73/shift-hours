@@ -132,6 +132,22 @@ const NOW = new Date('2026-12-17T15:40:00');
     ok('5: no page errors', !X.errs.length, X.errs.join(' | ')); await X.ctx.close();
   }
 
+  // ---- 6: Help is short sections under plain headings, the same build in all three views, and says what the page does ----
+  {
+    const X = await mk({ [HK]: hours() });
+    await X.p.goto(base); await X.p.waitForTimeout(200);
+    const H = await X.p.evaluate(() => ['#howDisc', '#pdView details.help', '#moView details.help'].map(q => { const d = document.querySelector(q); return { heads: [...d.querySelectorAll('h2')].map(h => h.textContent), lists: d.querySelectorAll('.hbody > ul').length, text: d.textContent.replace(/\s+/g, ' ') }; }));
+    ok('How it works has five sections', H[0].heads.join('|') === 'Typing times|Breaks and rounding|Punch clock|Weekly timecard|Your data and offline' && H[0].lists === 5, H[0].heads.join('|'));
+    ok('How per diem works has three', H[1].heads.join('|') === 'What it covers|Trip total|Where the rates come from' && H[1].lists === 3, H[1].heads.join('|'));
+    ok('How months work has two', H[2].heads.join('|') === 'How hours are counted|Federal holidays' && H[2].lists === 2, H[2].heads.join('|'));
+    ok('the typing tip is still filled in by the page', /Type 915 for 9:15/.test(H[0].text), H[0].text.slice(0, 80));
+    ok('Help says rounding is of the times, and that breaks can be rounded too', /rounds the start and end times, not the total/.test(H[0].text) && /Round breaks too/.test(H[0].text));
+    ok('Help says an unfinished day is left out of the week total', /not finished is left out of the week total/.test(H[0].text));
+    ok('the rate year is not pinned on the Defense Department line', !/season\. The rate year/.test(H[1].text) && /rate year runs Oct 1 to Sep 30/.test(H[1].text));
+    ok('Juneteenth counts from 2021, as the page computes it', /Juneteenth \(from 2021\)/.test(H[2].text) && (await X.p.evaluate(() => window.__months.holidays(2020).some(h => /Juneteenth/.test(h.name)))) === false);
+    ok('6: no page errors', !X.errs.length, X.errs.join(' | ')); await X.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);

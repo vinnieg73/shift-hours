@@ -73,7 +73,7 @@ const R = []; const ok = (n, c, i) => R.push((c ? 'PASS ' : 'FAIL ') + n + (i !=
   ok('Seattle still GSA', /^Rate area: Seattle, WA/.test(st.cty) && !/Defense/.test(st.badges), st.cty);
   s = await pick('Monowi, NE'); st = await state();
   ok('Standard rate still works', /Standard rate/.test(st.cty), st.cty);
-  const help = await p.$eval('#pdView .help ul', e => e.textContent);
+  const help = await p.$eval('#pdView details.help', e => e.textContent);
   ok('help names all the DoD places', /Alaska, Hawaii, Puerto Rico, Guam/.test(help) && !/Covers the 48/.test(help));
   const [sw, iw] = await p.evaluate(() => [document.scrollingElement.scrollWidth, innerWidth]); ok('no horizontal overflow', sw <= iw, sw + '/' + iw);
   ok('no page errors', errs.length === 0, JSON.stringify(errs));
