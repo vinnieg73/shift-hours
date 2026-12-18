@@ -2181,7 +2181,7 @@ details.help li::marker { color: var(--ink-3); }
   };
 
   // ---- view switch ----
-  const viewSeg = $('viewSeg'), sub = document.querySelector('.wrap > header .sub'), subHr = sub ? sub.textContent : '';
+  const viewSeg = $('viewSeg'), sub = document.querySelector('.wrap > header .sub'), subHr = sub ? sub.textContent : '', titleHr = document.title;
   function pill(seg) { const b = seg.querySelector('button[aria-pressed="true"], button[aria-selected="true"]'); if (!b || !b.offsetWidth) return; seg.style.setProperty('--px', b.offsetLeft + 'px'); seg.style.setProperty('--pw', b.offsetWidth + 'px'); seg.style.setProperty('--po', '1'); }
   function setView(v, keep) {
     document.body.dataset.view = v;
@@ -2189,6 +2189,8 @@ details.help li::marker { color: var(--ink-3); }
     // a tab list: the open view's tab is selected and is the one Tab stops on (arrow keys reach the others)
     viewSeg.querySelectorAll('button').forEach(b => { const on = b.dataset.v === v; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
     if (sub) sub.textContent = v === 'pd' ? 'Hotel and meal rates for any U.S. city.' : v === 'mo' ? 'Working hours in every month, 8 a weekday.' : subHr;
+    // the tab title (and history, bookmarks, a screen reader's page name) says which tool is open
+    document.title = v === 'pd' ? 'Per Diem Rates – Shift Hours' : v === 'mo' ? 'Working Hours by Month – Shift Hours' : titleHr;
     if (!keep) {
       try { localStorage.setItem(VKEY, v); } catch (e) {}
       // a #perdiem / #hours / #months link picked the first view; after a tap, the remembered view wins

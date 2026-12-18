@@ -67,6 +67,18 @@ const NOW = new Date('2026-12-17T15:40:00');
     ok('2: no page errors', !X.errs.length, X.errs.join(' | ')); await X.ctx.close();
   }
 
+  // ---- 3: the tab title says which tool is open ----
+  {
+    const X = await mk({ [HK]: hours() });
+    await X.p.goto(base + '#perdiem'); await X.p.waitForTimeout(200);
+    ok('#perdiem: the title names per diem', /^Per Diem Rates/.test(await X.p.title()), await X.p.title());
+    await tap(X.p, '#viewSeg [data-v="mo"]'); await X.p.waitForTimeout(100);
+    ok('Months: the title names months', /^Working Hours by Month/.test(await X.p.title()), await X.p.title());
+    await tap(X.p, '#viewSeg [data-v="hr"]'); await X.p.waitForTimeout(100);
+    ok('Hours: the title is the calculator\'s own', (await X.p.title()) === 'Shift Hours Calculator', await X.p.title());
+    ok('3: no page errors', !X.errs.length, X.errs.join(' | ')); await X.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);
