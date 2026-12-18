@@ -567,7 +567,12 @@ details.help li::marker { color: var(--ink-3); }
 #pdView .mie dd { font: 500 14px/1.2 var(--mono); color: var(--ink); white-space: nowrap; }
 #pdView .mie .wide:not(.travel) { border-top: 1px solid var(--rule-strong); margin-top: -1px; }
 #pdView .mie .wide:not(.travel) dt, #pdView .mie .wide:not(.travel) dd { color: var(--ink); font-weight: 600; }
-#pdView .badges { margin-top: 12px; }
+/* whose rate this is and for when, in plain words (no chips) */
+#pdView .pdabout { margin-top: 12px; font-size: 13px; line-height: 1.45; color: var(--ink-3); }
+#pdView .pdabout:empty { display: none; }
+#pdView .pdabout p + p { margin-top: 4px; }
+#pdView .pdabout .err { color: var(--alert); }
+#pdView .pdabout a { color: var(--ink-2); }
 
 /* trip total */
 /* the trip card borrows .card.week; inside the one panel it is a plain section: no gap above it, a straight hairline */
@@ -1010,7 +1015,7 @@ details.help li::marker { color: var(--ink-3); }
           <div class="months" id="pdMonths"></div>
           <div class="sub2"><span class="label">Meals &amp; incidentals</span></div>
           <dl class="mie" id="pdMie"></dl>
-          <div class="badges" id="pdBadges"></div>
+          <div class="pdabout" id="pdBadges"></div>
         </div>
       </div>
     </section>
@@ -2356,6 +2361,7 @@ details.help li::marker { color: var(--ink-3); }
   q.addEventListener('blur', () => setTimeout(closeSug, 250));
 
   // ---- rates card ----
+  const dodFile = () => { const m = /(\d\d)-(\d\d)-(\d\d)oconus/.exec((D.oconus && D.oconus.source) || ''); return m ? fmtD(new Date(2000 + +m[3], +m[1] - 1, +m[2]), 1) : ''; };
   const inFy = t => { const a = parseD(D.start), b = parseD(D.end); return t >= a && t <= new Date(b.getFullYear(), b.getMonth(), b.getDate() + 1); };
   function nowIdx() { const t = new Date(); return inFy(t) ? fyIdx(t) : 0; }
   function renderRates() {
@@ -2402,22 +2408,20 @@ details.help li::marker { color: var(--ink-3); }
     $('pdM').innerHTML = '<span class="cur">$</span>' + m;
     const hi = Math.max(...L), lo = Math.min(...L);
     $('pdMonths').innerHTML = L.map((v, i) => '<div class="mo' + (i === ni ? ' now' : '') + '"><span>' + D.months[i] + '</span><b>$' + v + '</b></div>').join('');
-    $('pdLnote').textContent = hi === lo ? 'Same all year' : 'Changes by month';
+    // a season that starts mid-month: the grid shows the rate on the 1st, so name the change in words
+    const mids = X && X.seasons ? X.seasons.filter(sn => !/\/01$/.test(sn[0])) : [], md = sn => MON[+sn[0].slice(0, 2) - 1] + ' ' + (+sn[0].slice(3));
+    $('pdLnote').textContent = mids.length ? 'Changes ' + X.seasons.map(md).join(', ') : hi === lo ? 'Same all year' : 'Changes by month';
     $('pdMie').innerHTML = ['Breakfast', 'Lunch', 'Dinner', 'Incidentals'].map((k, i) => '<div><dt>' + k + '</dt><dd>$' + sp[i] + '</dd></div>').join('') +
       '<div class="wide"><dt>Full day</dt><dd>$' + m + '</dd></div><div class="wide travel"><dt>First &amp; last day (75%)</dt><dd>' + whole(m * 0.75) + '</dd></div>';
-    const b = [];
-    if (a === 0) b.push('<span class="badge">Standard rate</span>');
-    if (dod) b.push('<span class="badge">Defense Department rate</span>');
-    if (mm) { const lo2 = Math.min(...mm), hi2 = Math.max(...mm); if (lo2 !== hi2) b.push('<span class="badge">M&amp;IE changes with the season: $' + lo2 + ' to $' + hi2 + '</span>'); }
-    if (X && X.seasons) {
-      // a season that starts mid-month: the grid shows the rate on the 1st, so name the change
-      const mids = X.seasons.filter(sn => !/\/01$/.test(sn[0])).map(sn => 'from ' + MON[+sn[0].slice(0, 2) - 1] + ' ' + (+sn[0].slice(3)) + ' $' + sn[2] + ' a night' + (mm ? ', M&amp;IE $' + sn[3] : ''));
-      if (mids.length) b.push('<span class="badge">Season changes mid-month: ' + mids.join('; ') + '</span>');
-    }
-    if (cur.inferred) b.push('<span class="badge">ZIP not in GSA’s list: rate from the same area</span>');
-    if (new Date() < parseD(D.start)) b.push('<span class="badge">FY ' + D.fy + ' rates start ' + fmtD(parseD(D.start), 1) + '</span>');
-    if (new Date() > new Date(parseD(D.end).getTime() + 864e5)) b.push('<span class="badge err">FY ' + D.fy + ' rates; newer ones may apply</span>');
-    $('pdBadges').innerHTML = b.join('');
+    const b = [], fyR = fmtD(parseD(D.start), 1) + ' to ' + fmtD(parseD(D.end), 1), src = dodFile();
+    b.push(dod ? 'Defense Department rate' + (src ? ' from its ' + src + ' file' : ', FY ' + D.fy) + '. Its rates can change any month: <a href="' + DOD + '" target="_blank" rel="noopener">check the latest</a>.'
+      : 'GSA ' + (a === 0 ? 'standard rate' : 'rate') + ' for FY ' + D.fy + ' (' + fyR + ').');
+    if (mids.length) b.push('Changes mid-month on ' + mids.map(sn => md(sn) + ' ($' + sn[2] + ' a night' + (mm ? ', M&amp;IE $' + sn[3] : '') + ')').join(' and ') + '. Each month above shows its rate on the 1st.');
+    if (mm) { const lo2 = Math.min(...mm), hi2 = Math.max(...mm); if (lo2 !== hi2) b.push('M&amp;IE changes with the season: $' + lo2 + ' to $' + hi2 + '.'); }
+    if (cur.inferred) b.push('ZIP ' + esc(cur.zip) + ' isn’t on GSA’s list, so its rate comes from nearby ZIPs of the same place.');
+    if (new Date() < parseD(D.start)) b.push('FY ' + D.fy + ' rates start ' + fmtD(parseD(D.start), 1) + '.');
+    if (new Date() > new Date(parseD(D.end).getTime() + 864e5)) b.push('<span class="err">These are FY ' + D.fy + ' rates, which ended ' + fmtD(parseD(D.end), 1) + '. Newer ones may apply.</span>');
+    $('pdBadges').innerHTML = b.map(x => '<p>' + x + '</p>').join('');
     $('pdStatus').textContent = cur.label + ': lodging $' + Ln + ' a night, M&IE $' + m + ' a day';
   }
   $('pdChoices').addEventListener('click', e => { const b = e.target.closest('.choice'); if (!b) return; S.ch = +b.dataset.a; save(); render(); });

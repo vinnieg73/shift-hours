@@ -60,6 +60,27 @@ const NOW = new Date('2026-12-17T15:40:00'); // a Thursday in December, FY 2027
     await done(X, '3');
   }
 
+  // ---- 4: the rates say whose they are and for when, in plain words (no chips) ----
+  {
+    const fileDate = (() => { const m = /(\d\d)-(\d\d)-(\d\d)oconus/.exec(DATA.oconus.source); return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[1] - 1] + ' ' + (+m[2]) + ', 20' + m[3]; })();
+    let X = await open(trip('CO', 'Denver'));
+    let t = await T(X.p, '#pdBadges');
+    ok('a GSA area names GSA, the fiscal year and its dates', t.includes('GSA rate for FY 2027 (Oct 1, 2026 to Sep 30, 2027).'), t);
+    ok('no chip-style badges in the rates card', !(await X.p.$('#pdRates .badge')));
+    await done(X, '4 Denver');
+    X = await open(trip('VI', 'St Thomas'));
+    t = await T(X.p, '#pdBadges');
+    ok('a Defense Department area names the date of its source file (' + fileDate + ')', t.includes('Defense Department rate from its ' + fileDate + ' file.'), t);
+    const th = DATA.areas.find(a => a[0] === 'St. Thomas' && a[1] === 'VI')[5].seasons;
+    ok('a mid-month season change is said in words, with its rates', t.includes('Changes mid-month on Apr 15 ($' + th[0][2] + ' a night) and Dec 16 ($' + th[1][2] + ' a night)'), t);
+    ok('the grid note names the change dates', (await T(X.p, '#pdLnote')) === 'Changes Apr 15, Dec 16', await T(X.p, '#pdLnote'));
+    await done(X, '4 St Thomas');
+    X = await open(trip('CO', 'Denver'), { clock: new Date('2027-10-05T10:00:00') });
+    t = await X.p.$eval('#pdBadges .err', e => e.textContent).catch(() => '');
+    ok('after Sep 30, 2027 a sentence says the rates ended and newer ones may apply', /ended Sep 30, 2027\. Newer ones may apply/.test(t), t);
+    await done(X, '4 stale');
+  }
+
   await b.close();
   console.log(R.join('\n')); const f = R.filter(x => x.startsWith('FAIL')).length; console.log(f ? 'FAILS: ' + f : 'ALL PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.log(R.join('\n')); console.log('CRASH', e); process.exit(2); });
