@@ -606,7 +606,8 @@ details.help li::marker { color: var(--ink-3); }
 #pdView details.days > summary::-webkit-details-marker { display: none; }
 #pdView details.days > summary span { font: 400 13px var(--sans); color: var(--ink-3); white-space: nowrap; }
 #pdView details.days .wlist { margin-top: 2px; }
-#pdView .dcols, #pdView .drow { display: grid; grid-template-columns: minmax(0, 1fr) 54px 132px 70px; column-gap: 6px; align-items: center; }
+/* meal keys are full 44px keycaps, like AM/PM and Breaks; the columns are sized so none of them squeezes the date */
+#pdView .dcols, #pdView .drow { display: grid; grid-template-columns: minmax(0, 1fr) 54px 144px 70px; column-gap: 6px; align-items: center; }
 #pdView .dcols { min-height: 28px; border-bottom: 1px solid var(--rule); }
 #pdView .dcols span { font: 500 13px var(--mono); color: var(--ink-3); white-space: nowrap; }
 #pdView .dcols span:nth-child(2), #pdView .dcols span:nth-child(4) { text-align: right; }
@@ -619,7 +620,7 @@ details.help li::marker { color: var(--ink-3); }
 #pdView .dhotel { text-align: right; font: 500 14px var(--mono); color: var(--ink); white-space: nowrap; }
 #pdView .dhotel.none { font: 400 13px/1.15 var(--sans); color: var(--ink-3); white-space: normal; }
 #pdView .dmeals { display: flex; justify-content: center; gap: 6px; }
-#pdView .mchip { width: 40px; height: 40px; padding: 0; font: 500 14px var(--mono); color: var(--ink); }
+#pdView .mchip { width: 44px; height: 44px; padding: 0; font: 500 14px var(--mono); color: var(--ink); }
 /* a meal you were given: pressed down and struck through in grey, never red */
 #pdView .mchip[aria-pressed="true"] { color: var(--ink-2); border-color: var(--rule); text-decoration: line-through; box-shadow: 0 0 0 var(--lip); transform: translateY(1px); background: linear-gradient(to top right, transparent calc(50% - .5px), var(--ink-3) calc(50% - .5px), var(--ink-3) calc(50% + .5px), transparent calc(50% + .5px)), var(--well); }
 #pdView .dmie { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 0; text-align: right; }
@@ -712,11 +713,11 @@ details.help li::marker { color: var(--ink-3); }
   /* timecard: AM/PM is one key that flips when tapped */
   .wrow .seg.ap button[aria-pressed="false"] { display: none; }
   .wrow .seg.ap button, .wrow .seg.ap button[aria-pressed="true"] { width: 42px; color: var(--ink-2); border-color: var(--rule-strong); background: var(--raise); box-shadow: 0 1px 0 var(--lip); transform: none; font-weight: 500; }
-  #pdView .dcols, #pdView .drow { grid-template-columns: minmax(0, 1fr) 42px 128px 60px; column-gap: 5px; }
+  #pdView .dcols, #pdView .drow { grid-template-columns: minmax(0, 1fr) 42px 140px 62px; column-gap: 5px; }
   #pdView .dmeals { gap: 4px; }
 }
 @media (max-width: 400px) {
-  #pdView .dcols, #pdView .drow { grid-template-columns: minmax(0, 1fr) 40px 126px 56px; column-gap: 3px; }
+  #pdView .dcols, #pdView .drow { grid-template-columns: minmax(0, 1fr) 38px 138px 60px; column-gap: 3px; }
   #pdView .dmeals { gap: 3px; }
   #pdView .dday b { font-size: 13px; }
 }
@@ -735,7 +736,9 @@ details.help li::marker { color: var(--ink-3); }
   .wrow .seg.ap button, .wrow .seg.ap button[aria-pressed="true"] { width: 40px; }
   .htools { gap: 6px; }
   #pdView .stat { padding: 10px 9px 11px; }
-  /* day by day: the date gets its own line above hotel, meals and M&IE */
+}
+@media (max-width: 374px) {
+  /* day by day: under 375px three 44px meal keys leave too little room, so the date gets its own line above hotel, meals and M&IE */
   #pdView .dcols, #pdView .drow { grid-template-columns: 44px minmax(0, 1fr) 60px; column-gap: 6px; }
   #pdView .dcols span:first-child { display: none; }
   #pdView .dcols span:nth-child(2) { text-align: left; }

@@ -136,6 +136,23 @@ const NOW = new Date('2026-12-17T15:40:00'); // a Thursday in December, FY 2027
     await done(X, '7');
   }
 
+  // ---- 8: meal keys are 44px keycaps, and nothing in a day row spills or clips (375px and up keep one line a day) ----
+  for (const vw of [+w, ...(mobile === '1' ? [375, 360] : [])]) {
+    const X = await open(trip('AK', 'Seward', '2027-05-30', '2027-06-01', { '2027-05-31': [true, true, true] }), { w: vw });
+    await X.p.evaluate(() => document.fonts.ready);
+    const r = await X.p.evaluate(() => {
+      const chips = [...document.querySelectorAll('#pdRows .mchip')].map(c => c.getBoundingClientRect());
+      const spill = [...document.querySelectorAll('#pdRows .drow > * > *')].filter(e => { const a = e.getBoundingClientRect(), c = e.parentElement.getBoundingClientRect(); return a.left < c.left - 0.5 || a.right > c.right + 0.5; }).map(e => e.textContent);
+      const clip = [...document.querySelectorAll('#pdRows .dday b, #pdRows .dday span, #pdRows .dmie b, #pdRows .dmie span')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent);
+      const row = document.querySelector('#pdRows .drow'), day = row.querySelector('.dday').getBoundingClientRect(), meal = row.querySelector('.dmeals').getBoundingClientRect();
+      return { min: Math.min(...chips.map(c => Math.min(c.width, c.height))), spill, clip, oneLine: day.top < meal.bottom && meal.top < day.bottom };
+    });
+    ok(vw + 'px: meal keys are at least 44px', r.min >= 44, r.min);
+    ok(vw + 'px: no spilled or clipped day-row text (Seward, $141.75 travel days)', !r.spill.length && !r.clip.length, JSON.stringify(r));
+    ok(vw + 'px: ' + (vw >= 375 ? 'date on the same line as the keys' : 'date on its own line'), r.oneLine === vw >= 375, JSON.stringify(r.oneLine));
+    await done(X, '8 ' + vw);
+  }
+
   await b.close();
   console.log(R.join('\n')); const f = R.filter(x => x.startsWith('FAIL')).length; console.log(f ? 'FAILS: ' + f : 'ALL PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.log(R.join('\n')); console.log('CRASH', e); process.exit(2); });
