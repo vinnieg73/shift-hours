@@ -182,6 +182,34 @@ const NOW = new Date('2026-12-17T15:40:00'); // a Thursday in December, FY 2027
     await done(X, '10');
   }
 
+  // ---- 11: the suggestion list: one highlighted row, a spoken count, arrows and Enter, a tap outside closes it ----
+  {
+    const X = await open({ 'shift-hours-view': 'pd' });
+    await X.p.click('#pdQ'); await X.p.type('#pdQ', 'denver'); await X.p.clock.runFor(50);
+    ok('a screen reader hears the count and how to pick', (await T(X.p, '#pdSugSt')) === '8 places. Up and down arrows to choose, Enter to pick.', await T(X.p, '#pdSugSt'));
+    const box = await X.p.$eval('#pdSug', u => [u.scrollHeight, u.clientHeight]);
+    ok('eight places fit without a scrollbar', box[0] <= box[1], box.join('/'));
+    await X.p.keyboard.press('ArrowDown'); await X.p.keyboard.press('ArrowDown');
+    const sel = await X.p.evaluate(() => ({ ad: document.getElementById('pdQ').getAttribute('aria-activedescendant'), on: [...document.querySelectorAll('#pdSug li[aria-selected="true"]')].map(l => l.id) }));
+    ok('arrows move the one active row', sel.ad === 'pdSg2' && sel.on.join() === 'pdSg2', JSON.stringify(sel));
+    if (mobile !== '1') {
+      await X.p.hover('#pdSg4');
+      const on = await X.p.$$eval('#pdSug li[aria-selected="true"]', l => l.map(x => x.id));
+      const bg = await X.p.$eval('#pdSg2', e => getComputedStyle(e).backgroundColor) === 'rgba(0, 0, 0, 0)'; // the row the arrows left is plain again
+      ok('the pointer moves the highlight instead of adding a second one', on.join() === 'pdSg4' && bg, on.join());
+      await X.p.keyboard.press('ArrowUp');
+    } else ok('(phone) no hover highlight to check', true);
+    const want = await X.p.$eval('#pdSug li[aria-selected="true"] b', e => e.textContent);
+    await X.p.keyboard.press('Enter'); await X.p.clock.runFor(50);
+    ok('Enter picks the active row', (await T(X.p, '#pdPlace')) === want && await X.p.$eval('#pdSug', u => u.hidden), want + ' / ' + await T(X.p, '#pdPlace'));
+    ok('and the count is cleared', (await T(X.p, '#pdSugSt')) === '');
+    // a tap outside the box closes the list at once, even if the box keeps focus
+    await X.p.focus('#pdQ'); await X.p.type('#pdQ', 'aus'); await X.p.clock.runFor(50);
+    await X.p.evaluate(() => { document.getElementById('pdQ').addEventListener('blur', e => e.target.focus(), { once: true }); document.querySelector('#pdView .place').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); });
+    ok('a tap outside closes the list', await X.p.$eval('#pdSug', u => u.hidden));
+    await done(X, '11');
+  }
+
   await b.close();
   console.log(R.join('\n')); const f = R.filter(x => x.startsWith('FAIL')).length; console.log(f ? 'FAILS: ' + f : 'ALL PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.log(R.join('\n')); console.log('CRASH', e); process.exit(2); });

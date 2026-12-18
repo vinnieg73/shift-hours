@@ -515,14 +515,13 @@ details.help li::marker { color: var(--ink-3); }
 #pdView .pick:focus { border-color: var(--stamp); box-shadow: 0 0 0 1px var(--stamp); }
 #pdView .pick.bad { border-color: var(--alert); box-shadow: 0 0 0 1px var(--alert); }
 #pdView .pick::-webkit-search-cancel-button { -webkit-appearance: none; }
-#pdView .sug { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; max-height: 352px; overflow: auto; overscroll-behavior: contain; background: var(--card); border: 1px solid var(--rule-strong); border-radius: var(--r); box-shadow: 0 2px 0 var(--lip); }
+#pdView .sug { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; max-height: 362px; overflow: auto; overscroll-behavior: contain; background: var(--card); border: 1px solid var(--rule-strong); border-radius: var(--r); box-shadow: 0 2px 0 var(--lip); }
 #pdView .sug li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 6px 10px; border-radius: 5px; cursor: pointer; }
 #pdView .sug li b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 15px var(--sans); color: var(--ink); }
 #pdView .sug li span { flex: none; max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 13px var(--mono); color: var(--ink-3); }
-#pdView .sug li[aria-selected="true"], #pdView .sug li:hover { background: var(--well); box-shadow: inset 0 0 0 1px var(--rule); }
+#pdView .sug li[aria-selected="true"] { background: var(--well); box-shadow: inset 0 0 0 1px var(--rule); }
 #pdView .sug li.std b { color: var(--ink-2); }
 #pdView .sug li.info { cursor: default; color: var(--ink-3); font-size: 14px; }
-#pdView .sug li.info:hover { background: none; box-shadow: none; }
 #pdView .fielderr { margin: 8px 0 0; }
 
 /* rates */
@@ -1000,6 +999,7 @@ details.help li::marker { color: var(--ink-3); }
       <div class="qwrap">
         <input class="pick q" type="search" id="pdQ" placeholder="City, state or ZIP" enterkeyhint="search" spellcheck="false" autocapitalize="words" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="pdSug" aria-autocomplete="list">
         <ul class="sug" id="pdSug" role="listbox" aria-label="Places" hidden></ul>
+        <div class="sr" id="pdSugSt" role="status" aria-live="polite"></div>
       </div>
       <p class="fielderr" id="pdErr" role="status" hidden></p>
     </div>
@@ -2315,7 +2315,13 @@ details.help li::marker { color: var(--ink-3); }
   // ---- search box ----
   const q = $('pdQ'), sug = $('pdSug');
   let hits = [], act = 0;
-  function closeSug() { sug.hidden = true; q.setAttribute('aria-expanded', 'false'); q.removeAttribute('aria-activedescendant'); }
+  function closeSug() { sug.hidden = true; q.setAttribute('aria-expanded', 'false'); q.removeAttribute('aria-activedescendant'); say(''); }
+  // a screen reader hears how many places came up and how to pick one (said once per change, not on every key)
+  const say = (t) => { const e = $('pdSugSt'); if (e.textContent !== t) e.textContent = t; };
+  function mark(i) {
+    act = i; [...sug.children].forEach((li, j) => li.setAttribute('aria-selected', String(j === act)));
+    q.setAttribute('aria-activedescendant', 'pdSg' + act);
+  }
   function sumLine(h) {
     if (h.out) return 'Not in this lookup';
     if (h.choices.length > 1) return h.choices.length + ' rate areas';
@@ -2343,6 +2349,7 @@ details.help li::marker { color: var(--ink-3); }
     }
     sug.innerHTML = hits.map((h, i) => '<li role="option" id="pdSg' + i + '" data-i="' + i + '" aria-selected="' + (i === act) + '"' + (!h.out && h.choices.length === 1 && h.choices[0].a === 0 ? ' class="std"' : '') + '><b>' + esc(h.label) + '</b><span>' + esc(sumLine(h)) + '</span></li>').join('');
     sug.hidden = false; q.setAttribute('aria-expanded', 'true'); q.setAttribute('aria-activedescendant', 'pdSg0');
+    say(hits.length === 1 ? '1 place. Enter picks it.' : hits.length + ' places. Up and down arrows to choose, Enter to pick.');
   }
   function choose(h) {
     if (!h) return;
@@ -2357,9 +2364,7 @@ details.help li::marker { color: var(--ink-3); }
   q.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (!hits.length || sug.hidden) return; e.preventDefault();
-      act = (act + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length;
-      [...sug.children].forEach((li, i) => li.setAttribute('aria-selected', String(i === act)));
-      q.setAttribute('aria-activedescendant', 'pdSg' + act);
+      mark((act + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length);
       const li = sug.children[act]; if (li && li.scrollIntoView) li.scrollIntoView({ block: 'nearest' });
     } else if (e.key === 'Enter') { e.preventDefault(); if (!sug.hidden && hits.length) choose(hits[act]); else showSug(); }
     else if (e.key === 'Escape') closeSug();
@@ -2367,6 +2372,9 @@ details.help li::marker { color: var(--ink-3); }
   // keep focus in the box while a suggestion is pressed, so the blur timer can't close the list before the tap lands
   ['mousedown', 'pointerdown'].forEach(t => sug.addEventListener(t, e => { if (e.target.closest('li[data-i]')) e.preventDefault(); }));
   sug.addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) choose(hits[+li.dataset.i]); });
+  sug.addEventListener('mousemove', e => { const li = e.target.closest('li[data-i]'); if (li && +li.dataset.i !== act) mark(+li.dataset.i); });
+  // a tap anywhere else closes the list, even where the browser keeps focus in the box (iOS)
+  document.addEventListener('pointerdown', e => { if (!sug.hidden && !e.target.closest('#pdView .qwrap')) closeSug(); });
   q.addEventListener('blur', () => setTimeout(closeSug, 250));
 
   // ---- rates card ----
