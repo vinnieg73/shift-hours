@@ -294,6 +294,22 @@ function genCase() {
     noErr('12', A); await A.ctx.close();
   }
 
+  // ---- 14: a tap on a key below the typing hint lands, though the hint goes when the box loses focus ----
+  if (+w < 900) {
+    const A = await mk({ [HK]: hours({ start: { v: '845', ap: 'am' }, end: { v: '517', ap: 'pm' } }) });
+    await A.p.goto(base); await A.p.waitForTimeout(200);
+    await A.p.evaluate(() => { window.__clicks = []; document.addEventListener('click', e => window.__clicks.push(e.target.id || e.target.className), true); });
+    await A.p.fill('#endIn', '530'); await tap(A.p, '#copyDec'); await A.p.waitForTimeout(100);
+    ok('typing in End, then a tap on Copy copies', (await A.p.evaluate(() => window.__clicks.join(','))) === 'copyDec', await A.p.evaluate(() => window.__clicks.join(',')));
+    await A.p.waitForTimeout(300);
+    ok('and the hint is gone a moment later', await A.p.$eval('#hint', e => getComputedStyle(e).display === 'none'));
+    await A.p.focus('#startIn');
+    ok('focus in Start shows the hint', await A.p.$eval('#hint', e => getComputedStyle(e).display === 'block'));
+    await A.p.keyboard.press('Enter'); await A.p.waitForTimeout(400);
+    ok('Enter to End keeps it shown', await A.p.$eval('#hint', e => getComputedStyle(e).display === 'block'));
+    noErr('14', A); await A.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);

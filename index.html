@@ -682,7 +682,7 @@ details.help li::marker { color: var(--ink-3); }
   body[data-view="pd"] .fmtbox, body[data-view="mo"] .fmtbox { display: none; }
   /* typing hint only while a time box is focused; the same tips live in How it works */
   .entry .hint { display: none; }
-  .entry:has(.times .tin:focus) .hint, .entry:has(#startIn:placeholder-shown):has(#endIn:placeholder-shown) .hint { display: block; }
+  .entry.typing .hint, .entry:has(#startIn:placeholder-shown):has(#endIn:placeholder-shown) .hint { display: block; }
   .hmu { display: none; }
   /* the calculator's keys are thumb-sized on a phone: 44px, like the AM/PM and break keys beside them */
   #form .key, #form .copy, #form .ghost { height: 44px; }
@@ -1792,6 +1792,11 @@ details.help li::marker { color: var(--ink-3); }
     if (all[i + 1]) { all[i + 1].focus(); all[i + 1].select(); } else e.target.blur();
   };
   $('form').addEventListener('keydown', nextOnEnter);
+  // phones show the typing hint while Start or End has focus. It goes a moment after the box loses focus, not at once:
+  // gone at once, everything under it moved up under the finger and a tap on Clear, Copy or Add landed beside the key
+  { let t = 0; const entry = document.querySelector('.entry'), inTimes = el => !!(el && el.closest && el.closest('.times'));
+    $('form').addEventListener('focusin', e => { if (inTimes(e.target)) { clearTimeout(t); entry.classList.add('typing'); } });
+    $('form').addEventListener('focusout', e => { if (inTimes(e.target)) { clearTimeout(t); t = setTimeout(() => { if (!inTimes(document.activeElement)) entry.classList.remove('typing'); }, 250); } }); }
   // the week: Enter moves to the next box of the open day; from its last box (or Escape) it folds the day
   $('wrows').addEventListener('keydown', e => {
     const row = e.target.closest && e.target.closest('.wrow'); if (!row || !row.contains(e.target.closest('.wedit'))) return;
