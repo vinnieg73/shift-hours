@@ -159,6 +159,21 @@ const phone = mobile === '1';
     ok('7: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
   });
 
+  // ---- 8: tablets and half-width windows (641 to 899px): the header subtitle keeps to one line ----
+  await guard(8, async () => {
+    for (const vw of [641, 768, 899]) {
+      const A = await mk({}, { w: vw, clock: NOW });
+      await A.p.goto(base); await A.p.clock.runFor(300);
+      const r = await A.p.evaluate(() => { const s = document.querySelector('header .sub'), lh = parseFloat(getComputedStyle(s).lineHeight); const l = document.getElementById('fmtLabel').getBoundingClientRect(); return { lines: Math.round(s.getBoundingClientRect().height / lh), label: l.width, named: document.querySelector('.fmtbox .seg').getAttribute('aria-labelledby') === 'fmtLabel' }; });
+      ok(vw + 'px: subtitle on one line, "Clock format" kept for screen readers only', r.lines === 1 && r.label <= 1 && r.named, JSON.stringify(r));
+      await A.ctx.close();
+    }
+    const D = await mk({}, { w: 900, clock: NOW });
+    await D.p.goto(base); await D.p.clock.runFor(300);
+    ok('900px: "Clock format" shows again on desktop', (await D.p.$eval('#fmtLabel', e => e.getBoundingClientRect().width)) > 20);
+    await D.ctx.close();
+  });
+
   console.log(R.join('\n'));
   await b.close();
   process.exit(R.some(r => r.startsWith('FAIL')) ? 1 : 0);
