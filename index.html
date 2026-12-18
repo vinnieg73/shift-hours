@@ -1211,14 +1211,17 @@ details.help li::marker { color: var(--ink-3); }
       }
     }
     if (a == null || b == null) return out;
-    const ra = roundMin(a, S.round), rb = roundMin(b, S.round);
-    const full = rb === 1440 && ra === 0 && a !== b;
-    if (S.round && (ra !== a || rb !== b)) out.notes.push('Rounded to ' + clock(ra, fmt) + ' – ' + endClock(rb, fmt, full));
+    // round both ends along the shift itself, so a shift of almost a day can round up to a whole one (4:51 to 4:38
+    // with 15-minute rounding is 4:45 to 4:45 the next day: 24 hours, not 0)
+    const len = a % 1440 === b % 1440 ? (a === 0 && b === 1440 ? 1440 : 0) : span(a, b);
+    const ra = roundMin(a, S.round), rb = roundMin(a + len, S.round);
+    const full = rb === 1440 && ra === 0 && len > 0;
+    if (S.round && (ra !== a || rb !== a + len)) out.notes.push('Rounded to ' + clock(ra, fmt) + ' – ' + endClock(rb, fmt, full));
     const a0 = a, b0 = b;
     a = ra % 1440; b = rb % 1440;
-    const gross = full ? 1440 : span(a, b);
+    const gross = rb - ra;
     if (!gross) out.notes.push(sameNote(a0, b0));
-    const dz = gross && !full ? clockChange(a0, b0) : 0;
+    const dz = gross && gross < 1440 ? clockChange(a0, b0) : 0;
     // an end in the repeated hour that reads earlier than the start wrapped round the day: the real time is under an hour
     // (only then: with no clock change a whole day, 0:00 to 24:00, is a whole day)
     const adj = dz > 0 && gross + dz >= 1440 ? dz - 1440 : dz;

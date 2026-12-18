@@ -85,7 +85,7 @@ function genCase() {
   {
     const A = await mk(null);
     await A.p.goto(base); await A.p.waitForTimeout(200);
-    const cases = Array.from({ length: 6000 }, genCase);
+    const cases = Array.from({ length: +process.env.FUZZ || 6000 }, genCase);
     const got = await A.p.evaluate(list => {
       const H = window.__hours, S = H.S, keep = JSON.stringify(S);
       const res = list.map(c => {
@@ -107,7 +107,7 @@ function genCase() {
         : !r.block && c.breakMode === 'time' && g.pieces !== g.brk ? 'pieces ' + g.pieces + ' vs ' + g.brk : '';
       if (why) bad.push(why + ' :: ' + JSON.stringify({ fmt: c.fmt, round: c.round, rb: c.roundBreaks, s: c.start, e: c.end, n: c.nBreaks, mode: c.breakMode, br: c.br.slice(0, c.nBreaks) }));
     });
-    ok('6000 generated shifts: the page agrees with the reference', !bad.length, bad.length + ' differ; first: ' + bad.slice(0, 3).join(' || '));
+    ok(cases.length + ' generated shifts: the page agrees with the reference', !bad.length, bad.length + ' differ; first: ' + bad.slice(0, 3).join(' || '));
     noErr('1', A); await A.ctx.close();
   }
 
@@ -121,6 +121,19 @@ function genCase() {
     await A.p.fill('#bmin0', '30');
     ok('with a 30 minute break, 23.50', (await T(A.p, '#hm')).startsWith('23.50'), await T(A.p, '#hm'));
     noErr('2', A); await A.ctx.close();
+  }
+
+  // ---- 3: a shift of almost a day that rounds to a whole one is 24 hours, not 0 ----
+  {
+    const A = await mk({ [HK]: hours({ round: 15, start: { v: '451', ap: 'am' }, end: { v: '438', ap: 'am' } }) });
+    await A.p.goto(base); await A.p.waitForTimeout(200);
+    ok('4:51 AM to 4:38 AM, 15-minute rounding: 24.00', (await T(A.p, '#hm')).startsWith('24.00'), await T(A.p, '#hm'));
+    const bd = await T(A.p, '#badges');
+    ok('the notes say it was rounded to 4:45 and ends the next day', /Rounded to 4:45 AM – 4:45 AM/.test(bd) && /Ends next day/.test(bd) && !/0 hours/.test(bd), bd);
+    // with no rounding the same times are what they were: 23:47
+    await A.p.evaluate(() => document.querySelector('#roundSeg button[data-r="0"]').click());
+    ok('with rounding off: 23.78', (await T(A.p, '#hm')).startsWith('23.78'), await T(A.p, '#hm'));
+    noErr('3', A); await A.ctx.close();
   }
 
   await b.close();
