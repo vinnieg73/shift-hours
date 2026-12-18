@@ -189,6 +189,20 @@ const NOW = new Date('2026-12-17T15:40:00');
     ok('9: no page errors', !X.errs.length, X.errs.join(' | ')); await X.ctx.close();
   }
 
+  // ---- 10: below desktop width, a day's In / Out (its only visible labels) are readable, 4.5:1 or more ----
+  if (+w < 900) {
+    const X = await mk({ [HK]: hours() });
+    await X.p.goto(base); await X.p.waitForTimeout(200);
+    await tap(X.p, '#wd5'); await X.p.waitForTimeout(50);
+    const c = await X.p.evaluate(() => {
+      const rgb = s => s.match(/[\d.]+/g).slice(0, 3).map(Number), lum = a => { const v = a.map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+      const i = document.getElementById('w5s'), f = lum(rgb(getComputedStyle(i, '::placeholder').color)), bg = lum(rgb(getComputedStyle(i).backgroundColor));
+      return { label: getComputedStyle(i.closest('.wf').querySelector('.wlab')).position, ratio: +((Math.max(f, bg) + .05) / (Math.min(f, bg) + .05)).toFixed(2) };
+    });
+    ok('In is the visible label and reads at 4.5:1 or more', c.label === 'absolute' && c.ratio >= 4.5, JSON.stringify(c));
+    ok('10: no page errors', !X.errs.length, X.errs.join(' | ')); await X.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);
