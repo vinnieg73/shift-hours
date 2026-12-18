@@ -866,7 +866,7 @@ details.help li::marker { color: var(--ink-3); }
 
     <section class="card result" aria-label="Result">
       <div class="sr" id="status" role="status" aria-live="polite" aria-atomic="true"></div>
-      <div class="rhead"><span class="label">Decimal hours worked</span><button type="button" class="ghost" id="clear">Clear</button></div>
+      <div class="rhead"><span class="label" id="resLabel">Decimal hours worked</span><button type="button" class="ghost" id="clear">Clear</button></div>
       <div class="readout">
       <div class="big"><div class="hm" id="hm">0.00</div><button type="button" class="copy" id="copyDec" aria-label="Copy decimal hours">Copy</button></div>
       <div class="hmline"><span class="hm2" id="hm2">0:00</span><span class="hmu">h:mm</span><span class="mx"><span id="mins">0</span> min<span id="brk"></span></span><button type="button" class="copy" id="copyHm" aria-label="Copy hours and minutes">Copy</button></div>
@@ -1605,7 +1605,12 @@ details.help li::marker { color: var(--ink-3); }
     if (st.textContent !== stt) st.textContent = stt;
     const w = $('endIn') && $('endIn').closest('.well'); if (w) w.classList.toggle('live', live);
     const e = $('endInEcho'); if (e && live && e.textContent !== 'now') e.textContent = 'now';
+    const lab = live ? 'Decimal hours so far' : 'Decimal hours worked'; if ($('resLabel').textContent !== lab) $('resLabel').textContent = lab;
+    // on the clock, the running hours also show in the browser tab, so they can be seen from another tab
+    const dec = $('dec').textContent, tt = !live ? TITLE : (dec !== '\u2014' ? dec + ' hrs on the clock' : 'On the clock') + ' \u00b7 Shift Hours';
+    if (document.title !== tt) document.title = tt;
   }
+  const TITLE = document.title;
   // which day of the week a shift belongs to: the day it was punched in, else today
   const addDay = () => { const t = S.liveAt && Date.now() - S.liveAt < 36 * 3600e3 ? new Date(S.liveAt) : new Date(); return (t.getDay() + 6) % 7; };
   // the Add key names the day it will add to. Also run by the half-minute tick, so a page left open past midnight
@@ -1618,7 +1623,8 @@ details.help li::marker { color: var(--ink-3); }
   const tick = () => { nowMark(); tickLive(); addKey(); };
   let nowT = setInterval(tick, 30000);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { clearInterval(nowT); flush(); } else { syncFromStorage(); tick(); clearInterval(nowT); nowT = setInterval(tick, 30000); }
+    // a hidden tab stops ticking, unless it is on the clock: its tab title carries the running hours
+    if (document.hidden) { clearInterval(nowT); flush(); if (S.live) nowT = setInterval(tick, 30000); } else { syncFromStorage(); tick(); clearInterval(nowT); nowT = setInterval(tick, 30000); }
   });
   const seen = new Set(['startIn', 'endIn', 'bmin0', 'bmin1', 'bmin2', 'bs0', 'bs1', 'bs2', 'be0', 'be1', 'be2', ...[0, 1, 2, 3, 4, 5, 6].flatMap(i => Object.values(weekIds(i)))]);
   const idOf = k => k === 'start' ? 'startIn' : k === 'end' ? 'endIn' : /^b\d/.test(k) ? 'bmin' + k.slice(1) : k;

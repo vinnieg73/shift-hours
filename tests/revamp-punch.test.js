@@ -172,6 +172,29 @@ function genCase() {
     noErr('5', A); await A.ctx.close();
   }
 
+  // ---- 6: on the clock, the browser tab shows the running hours, also while the tab is in the background ----
+  {
+    const A = await mk({ [HK]: hours() }, { clock: new Date('2026-12-17T08:45:00') });
+    await A.p.goto(base); await A.p.waitForTimeout(200);
+    const title0 = await A.p.title();
+    ok('off the clock the title is the plain one', title0 === 'Shift Hours Calculator', title0);
+    await tap(A.p, '#punch'); await A.p.waitForTimeout(50);
+    ok('punched in: the title reads 0.00 hrs on the clock', (await A.p.title()) === '0.00 hrs on the clock · Shift Hours', await A.p.title());
+    ok('and the readout is labelled hours so far', (await T(A.p, '#resLabel')) === 'Decimal hours so far', await T(A.p, '#resLabel'));
+    const hide = v => A.p.evaluate(v => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+    await hide(true);
+    await A.p.clock.runFor(90 * 60e3); await A.p.waitForTimeout(50);
+    ok('in the background 90 minutes later: 1.50 hrs on the clock', (await A.p.title()) === '1.50 hrs on the clock · Shift Hours', await A.p.title());
+    await hide(false);
+    await tap(A.p, '#punch'); await A.p.waitForTimeout(50);
+    ok('punched out: the plain title and label come back', (await A.p.title()) === title0 && (await T(A.p, '#resLabel')) === 'Decimal hours worked', await A.p.title());
+    // off the clock a hidden tab still stops ticking
+    await hide(true);
+    await A.p.clock.runFor(10 * 60e3); await A.p.waitForTimeout(50);
+    ok('off the clock in the background the Now mark is left alone', (await T(A.p, '#nowTxt')) === 'Now 10:15 AM', await T(A.p, '#nowTxt'));
+    noErr('6', A); await A.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);
