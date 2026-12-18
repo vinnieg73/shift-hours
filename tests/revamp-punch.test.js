@@ -258,6 +258,16 @@ function genCase() {
     noErr('9', A); await A.ctx.close();
   }
 
+  // ---- 10: on a wide screen the punch strip sits at the foot of the result column, level with the panel's bottom ----
+  {
+    const A = await mk({ [HK]: hours({ nBreaks: 1, start: { v: '845', ap: 'am' }, end: { v: '517', ap: 'pm' }, br: [{ min: '30', s: { v: '', ap: 'pm' }, e: { v: '', ap: 'pm' } }, br(), br()] }) });
+    await A.p.goto(base); await A.p.waitForTimeout(300);
+    const g = await A.p.evaluate(() => { const q = s => document.querySelector(s).getBoundingClientRect(); const r = q('#form .result'), d = q('#dial'), a = q('.addrow'), c = q('.strip .cell'); return { gap: r.bottom - d.bottom, after: d.top - a.bottom, cell: c.height, pad: parseFloat(getComputedStyle(document.querySelector('#form .result')).paddingBottom) }; });
+    if (+w >= 900) ok('desktop: the strip ends at the panel padding, cells 30px tall', Math.abs(g.gap - g.pad) < 2 && g.cell === 30, JSON.stringify(g));
+    else ok('phone: the strip follows Add to day as before, cells 22px', Math.abs(g.after - 14) < 2 && g.cell === 22, JSON.stringify(g));
+    noErr('10', A); await A.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);

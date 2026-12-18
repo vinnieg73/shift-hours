@@ -731,6 +731,10 @@ details.help li::marker { color: var(--ink-3); }
   .col-in { display: flex; flex-direction: column; min-width: 0; }
   .entry { padding: 18px var(--pad); }
   #form .result { padding: 18px var(--pad); border-top: 0; border-left: 1px solid var(--rule); align-self: stretch; }
+  /* the punch strip sits at the foot of the result column, level with the bottom of the panel, and grows taller there */
+  #form .result { display: flex; flex-direction: column; }
+  #form .result .punch { margin-top: auto; padding-top: 18px; }
+  .strip .cell { height: 30px; }
   #hm { font-size: 76px; }
   .readout { margin-top: 12px; }
   #form .result .big { padding: 22px 16px 20px 20px; }
