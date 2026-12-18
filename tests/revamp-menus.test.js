@@ -42,6 +42,31 @@ const NOW = new Date('2026-12-17T15:40:00');
     ok('1: no page errors', !X.errs.length, X.errs.join(' | ')); await X.ctx.close();
   }
 
+  // ---- 2: Hours | Per diem | Months is a tab list: one tab stop, arrow keys, Home and End ----
+  {
+    const X = await mk({ [HK]: hours() });
+    await X.p.goto(base); await X.p.waitForTimeout(200);
+    const sem = await X.p.evaluate(() => { const l = document.getElementById('viewSeg'); return { list: l.getAttribute('role'), tabs: [...l.children].map(t => [t.getAttribute('role'), t.getAttribute('aria-selected'), t.tabIndex, t.getAttribute('aria-controls')].join(':')) }; });
+    ok('the view bar is a tab list of three tabs', sem.list === 'tablist' && sem.tabs.join(' ') === 'tab:true:0:hrView tab:false:-1:pdView tab:false:-1:moView', JSON.stringify(sem));
+    ok('each view is named by its tab', await X.p.evaluate(() => ['hrView', 'pdView', 'moView'].every(id => { const m = document.getElementById(id), t = document.getElementById(m.getAttribute('aria-labelledby')); return t && t.getAttribute('aria-controls') === id; })));
+    await X.p.focus('#viewSeg [data-v="hr"]');
+    await X.p.keyboard.press('ArrowRight'); await X.p.waitForTimeout(100);
+    ok('ArrowRight opens Per diem and moves focus to its tab', !(await X.p.$eval('#pdView', e => e.hidden)) && (await X.p.evaluate(() => document.activeElement.dataset.v)) === 'pd' && (await A(X.p, '#viewSeg [data-v="pd"]', 'aria-selected')) === 'true');
+    await X.p.keyboard.press('End'); await X.p.waitForTimeout(100);
+    ok('End opens Months', !(await X.p.$eval('#moView', e => e.hidden)) && (await X.p.evaluate(() => document.activeElement.dataset.v)) === 'mo');
+    await X.p.keyboard.press('ArrowRight'); await X.p.waitForTimeout(100);
+    ok('ArrowRight from the last tab wraps to Hours', !(await X.p.$eval('#hrView', e => e.hidden)) && (await X.p.evaluate(() => document.activeElement.dataset.v)) === 'hr');
+    await X.p.keyboard.press('ArrowLeft'); await X.p.keyboard.press('Home'); await X.p.waitForTimeout(100);
+    ok('Home goes back to Hours, and only the open tab is a Tab stop', await X.p.evaluate(() => [...document.querySelectorAll('#viewSeg [role="tab"]')].map(t => t.tabIndex).join() === '0,-1,-1' && document.activeElement.dataset.v === 'hr'));
+    await X.p.keyboard.press('Tab');
+    ok('Tab leaves the tab list for the page', await X.p.evaluate(() => !document.getElementById('viewSeg').contains(document.activeElement)), await act(X.p));
+    // the slide thumb still sits under the open tab
+    await tap(X.p, '#viewSeg [data-v="mo"]'); await X.p.waitForTimeout(400);
+    const th = await X.p.evaluate(() => { const s = document.getElementById('viewSeg'), t = s.querySelector('[data-v="mo"]'); return [parseFloat(s.style.getPropertyValue('--px')), t.offsetLeft]; });
+    ok('the thumb follows the open tab', th[0] === th[1], th.join(' vs '));
+    ok('2: no page errors', !X.errs.length, X.errs.join(' | ')); await X.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);

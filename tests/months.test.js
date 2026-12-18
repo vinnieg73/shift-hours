@@ -34,7 +34,7 @@ const OPM = {
 
   // opening on #months
   ok('#months opens the Months view', await vis('#moView') && !(await vis('#hrView')) && !(await vis('#pdView')));
-  ok('Months tab pressed', (await p.$eval('#viewSeg [data-v="mo"]', e => e.getAttribute('aria-pressed'))) === 'true');
+  ok('Months tab selected', (await p.$eval('#viewSeg [data-v="mo"]', e => e.getAttribute('aria-selected'))) === 'true');
   ok('clock format hidden on Months', await p.$eval('.fmtbox', e => getComputedStyle(e).visibility === 'hidden' || getComputedStyle(e).display === 'none'));
   ok('opens on this month', (await T('#moName')) === 'October 2026', await T('#moName'));
   ok('October 2026 = 176 hrs', (await T('#moHrs')).startsWith('176'), await T('#moHrs'));

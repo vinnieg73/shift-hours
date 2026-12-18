@@ -166,8 +166,8 @@ body[data-view="pd"] .fmtbox, body[data-view="mo"] .fmtbox { visibility: hidden;
 .viewbar .seg.slide { border-color: var(--rule-strong); }
 .viewbar .seg button { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; font: 600 15px var(--sans); color: var(--ink-2); cursor: pointer; }
 .viewbar .seg button::before { content: ""; flex: none; width: 17px; height: 17px; background: currentColor; -webkit-mask: var(--vi) center / contain no-repeat; mask: var(--vi) center / contain no-repeat; opacity: .85; }
-.viewbar .seg button[aria-pressed="true"] { color: var(--ink); }
-.viewbar .seg button[aria-pressed="true"]::before { background: var(--ember); opacity: 1; }
+.viewbar .seg button[aria-selected="true"] { color: var(--ink); }
+.viewbar .seg button[aria-selected="true"]::before { background: var(--ember); opacity: 1; }
 .viewbar .seg button[data-v="hr"] { --vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='9' r='7.2'/%3E%3Cpath d='M9 5V9L11.8 10.6'/%3E%3C/svg%3E"); }
 .viewbar .seg button[data-v="pd"] { --vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='5.2' width='14' height='10' rx='2'/%3E%3Cpath d='M6.4 5.2V3.6A1.2 1.2 0 0 1 7.6 2.4H10.4A1.2 1.2 0 0 1 11.6 3.6V5.2M2 9.6H16'/%3E%3C/svg%3E"); }
 .viewbar .seg button[data-v="mo"] { --vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.2' y='3.4' width='13.6' height='12.4' rx='2'/%3E%3Cpath d='M2.2 7.4H15.8M6 1.8V4.6M12 1.8V4.6'/%3E%3C/svg%3E"); }
@@ -810,12 +810,12 @@ details.help li::marker { color: var(--ink-3); }
     </div>
   </header>
   <div class="viewbar">
-    <div class="seg" role="group" aria-label="Calculator" id="viewSeg">
-      <button type="button" data-v="hr" aria-pressed="true">Hours</button><button type="button" data-v="pd" aria-pressed="false">Per diem</button><button type="button" data-v="mo" aria-pressed="false">Months</button>
+    <div class="seg" role="tablist" aria-label="Tools" id="viewSeg">
+      <button type="button" role="tab" id="tabHr" data-v="hr" aria-controls="hrView" aria-selected="true">Hours</button><button type="button" role="tab" id="tabPd" data-v="pd" aria-controls="pdView" aria-selected="false" tabindex="-1">Per diem</button><button type="button" role="tab" id="tabMo" data-v="mo" aria-controls="moView" aria-selected="false" tabindex="-1">Months</button>
     </div>
   </div>
 
-  <main id="hrView">
+  <main id="hrView" aria-labelledby="tabHr">
   <form class="grid" id="form" autocomplete="off" novalidate>
     <div class="col-in">
     <div class="card entry">
@@ -943,7 +943,7 @@ details.help li::marker { color: var(--ink-3); }
     <p class="dmsg" id="dataMsg" role="status" aria-live="polite" hidden></p>
   </section>
   </main>
-  <main id="pdView" hidden>
+  <main id="pdView" aria-labelledby="tabPd" hidden>
   <form class="pdgrid" id="pdForm" autocomplete="off" novalidate>
     <div class="card trip">
       <div class="rhead"><label class="label" for="pdQ">Destination</label></div>
@@ -1008,7 +1008,7 @@ details.help li::marker { color: var(--ink-3); }
     </section>
   </form>
   </main>
-  <main id="moView" hidden>
+  <main id="moView" aria-labelledby="tabMo" hidden>
   <div class="mogrid">
     <section class="card" aria-labelledby="moName">
       <div class="sr" id="moStatus" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -1545,7 +1545,7 @@ details.help li::marker { color: var(--ink-3); }
     return { sum, days, left };
   }
   function placePill(seg) {
-    const b = seg.querySelector('button[aria-pressed="true"]');
+    const b = seg.querySelector('button[aria-pressed="true"], button[aria-selected="true"]');
     if (!b || !b.offsetWidth) return;
     seg.style.setProperty('--px', b.offsetLeft + 'px'); seg.style.setProperty('--pw', b.offsetWidth + 'px'); seg.style.setProperty('--po', '1');
   }
@@ -2182,11 +2182,12 @@ details.help li::marker { color: var(--ink-3); }
 
   // ---- view switch ----
   const viewSeg = $('viewSeg'), sub = document.querySelector('.wrap > header .sub'), subHr = sub ? sub.textContent : '';
-  function pill(seg) { const b = seg.querySelector('button[aria-pressed="true"]'); if (!b || !b.offsetWidth) return; seg.style.setProperty('--px', b.offsetLeft + 'px'); seg.style.setProperty('--pw', b.offsetWidth + 'px'); seg.style.setProperty('--po', '1'); }
+  function pill(seg) { const b = seg.querySelector('button[aria-pressed="true"], button[aria-selected="true"]'); if (!b || !b.offsetWidth) return; seg.style.setProperty('--px', b.offsetLeft + 'px'); seg.style.setProperty('--pw', b.offsetWidth + 'px'); seg.style.setProperty('--po', '1'); }
   function setView(v, keep) {
     document.body.dataset.view = v;
     $('hrView').hidden = v !== 'hr'; $('pdView').hidden = v !== 'pd'; $('moView').hidden = v !== 'mo';
-    viewSeg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+    // a tab list: the open view's tab is selected and is the one Tab stops on (arrow keys reach the others)
+    viewSeg.querySelectorAll('button').forEach(b => { const on = b.dataset.v === v; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
     if (sub) sub.textContent = v === 'pd' ? 'Hotel and meal rates for any U.S. city.' : v === 'mo' ? 'Working hours in every month, 8 a weekday.' : subHr;
     if (!keep) {
       try { localStorage.setItem(VKEY, v); } catch (e) {}
@@ -2198,6 +2199,13 @@ details.help li::marker { color: var(--ink-3); }
     requestAnimationFrame(() => document.querySelectorAll('.seg.slide').forEach(pill));
   }
   viewSeg.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.v) setView(b.dataset.v); });
+  // arrow keys move along the tabs (wrapping), Home and End jump to the ends; the view follows the focus
+  viewSeg.addEventListener('keydown', e => {
+    const tabs = [...viewSeg.querySelectorAll('[role="tab"]')], i = tabs.indexOf(e.target); if (i < 0) return;
+    const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key]; if (j == null) return;
+    e.preventDefault();
+    const t = tabs[(j + tabs.length) % tabs.length]; t.focus(); if (t.getAttribute('aria-selected') !== 'true') setView(t.dataset.v);
+  });
 
   // ---- search box ----
   const q = $('pdQ'), sug = $('pdSug');
@@ -2519,7 +2527,7 @@ details.help li::marker { color: var(--ink-3); }
     pending = b;
     $('inText').innerHTML = '<b>' + (from === 'file' ? 'A backup file is ready' : 'A week from another device is ready') + ':</b> ' + (describe(b) + '.' + losses(b)).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + ' Replace what is on this device?';
     $('movePanel').hidden = true; $('inPanel').hidden = false; msg('');
-    const hr = document.querySelector('#viewSeg [data-v="hr"]'); if (hr && hr.getAttribute('aria-pressed') !== 'true') hr.click();
+    const hr = document.querySelector('#viewSeg [data-v="hr"]'); if (hr && hr.getAttribute('aria-selected') !== 'true') hr.click();
     $('inPanel').scrollIntoView({ block: 'nearest' }); $('inYes').focus();
   }
   $('bkRestore').addEventListener('click', () => { $('bkFile').value = ''; $('bkFile').click(); });
