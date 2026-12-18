@@ -2077,7 +2077,11 @@ details.help li::marker { color: var(--ink-3); }
     $('moYHols').innerHTML = '<span class="label">' + Y + ' federal holidays</span>' + holidays(Y).map(x => holRow(x, x.m === M)).join('');
   }
   function go(y, m) {
+    // the year tiles are drawn again: a tile that had focus hands it to the month now shown, not to the page
+    const keep = $('moMonths').contains(document.activeElement), onToday = document.activeElement === $('moToday');
     const d = new Date(y, m, 1); Y = d.getFullYear(); M = d.getMonth(); render();
+    if (keep) $('moMonths').querySelector('[aria-current="true"]').focus();
+    if (onToday && $('moToday').hidden) $('moNext').focus(); // an arrow key back to this month hides the key it was on
     $('moStatus').textContent = MN[M] + ' ' + Y + ': ' + month(Y, M).hrs + ' working hours';
   }
   $('moPrev').addEventListener('click', () => go(Y, M - 1));
@@ -2086,6 +2090,14 @@ details.help li::marker { color: var(--ink-3); }
   $('moYNext').addEventListener('click', () => go(Y + 1, M));
   $('moToday').addEventListener('click', () => { T = today(); go(T.y, T.m); $('moNext').focus(); });
   $('moMonths').addEventListener('click', e => { const b = e.target.closest('.mo'); if (b) go(Y, +b.dataset.m); });
+  // keyboard: left and right arrows step a month, with Shift a year, when focus is in this view or on nothing
+  document.addEventListener('keydown', e => {
+    const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0, t = e.target;
+    if (!step || $('moView').hidden || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+    if (t !== document.body && t !== document.documentElement && !$('moView').contains(t)) return;
+    e.preventDefault();
+    if (e.shiftKey) go(Y + step, M); else go(Y, M + step);
+  });
   $('moCopy').addEventListener('click', () => {
     const btn = $('moCopy'), txt = String(month(Y, M).hrs);
     const done = (ok) => { btn.classList.toggle('ok', ok); btn.textContent = ok ? 'Copied' : 'Select to copy'; clearTimeout(btn._t); btn._t = setTimeout(() => { btn.classList.remove('ok'); btn.textContent = 'Copy'; }, 1500); };

@@ -80,6 +80,35 @@ const phone = mobile === '1';
     ok('3: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
   }
 
+  // ---- 4: keyboard: arrows step months, Shift+arrows years; a tile keeps focus after Enter or an arrow ----
+  {
+    const A = await mk({}, { clock: NOW });
+    await A.p.goto(base + '#months'); await A.p.clock.runFor(300);
+    const key = async k => { await A.p.keyboard.press(k); await A.p.clock.runFor(30); };
+    await A.p.focus('#moNext'); await key('ArrowRight');
+    ok('ArrowRight on the month key: January 2027', (await T(A.p, '#moName')) === 'January 2027', await T(A.p, '#moName'));
+    await key('Shift+ArrowLeft');
+    ok('Shift+ArrowLeft: January 2026', (await T(A.p, '#moName')) === 'January 2026', await T(A.p, '#moName'));
+    await A.p.evaluate(() => document.activeElement.blur()); await key('ArrowLeft');
+    ok('ArrowLeft with nothing focused: December 2025', (await T(A.p, '#moName')) === 'December 2025', await T(A.p, '#moName'));
+    await A.p.focus('#moMonths .mo[data-m="2"]'); await key('Enter');
+    const f1 = await A.p.evaluate(() => { const a = document.activeElement; return a && a.classList.contains('mo') ? a.dataset.m + ' ' + a.getAttribute('aria-current') : a && (a.id || a.tagName); });
+    ok('Enter on the Mar tile opens March and focus stays on that tile', (await T(A.p, '#moName')) === 'March 2025' && f1 === '2 true', f1);
+    await key('ArrowRight');
+    const f2 = await A.p.evaluate(() => { const a = document.activeElement; return a && a.classList.contains('mo') ? a.dataset.m : a && (a.id || a.tagName); });
+    ok('ArrowRight on a tile: April, focus moves to the Apr tile', (await T(A.p, '#moName')) === 'April 2025' && f2 === '3', f2);
+    // back to this month with an arrow while This month has focus: focus is not lost
+    await A.p.evaluate(() => window.__months.go(2027, 0)); await A.p.focus('#moToday'); await key('ArrowLeft');
+    ok('an arrow back to this month moves focus off the hidden This month key', (await T(A.p, '#moName')) === 'December 2026' && (await A.p.evaluate(() => document.activeElement.id)) === 'moNext', await A.p.evaluate(() => document.activeElement.id));
+    // arrows elsewhere on the page are left alone
+    await A.p.focus('#viewSeg [data-v="mo"]'); await key('ArrowLeft');
+    ok('an arrow on the view bar does not change the month', (await T(A.p, '#moName')) === 'December 2026', await T(A.p, '#moName'));
+    await A.p.evaluate(() => window.__perdiem.setView('hr')); await A.p.evaluate(() => document.activeElement.blur()); await key('ArrowLeft');
+    await A.p.evaluate(() => window.__perdiem.setView('mo'));
+    ok('arrows do nothing while Months is not showing', (await T(A.p, '#moName')) === 'December 2026', await T(A.p, '#moName'));
+    ok('4: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
+  }
+
   console.log(R.join('\n'));
   await b.close();
   process.exit(R.some(r => r.startsWith('FAIL')) ? 1 : 0);
