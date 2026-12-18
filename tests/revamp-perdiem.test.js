@@ -120,6 +120,22 @@ const NOW = new Date('2026-12-17T15:40:00'); // a Thursday in December, FY 2027
     await done(X, '6 failed');
   }
 
+  // ---- 7: a trip past Sep 30, 2027 or before Oct 1, 2026 says why in words and marks that date; long trips too ----
+  {
+    const X = await open(trip('CO', 'Denver', '2027-09-28', '2027-10-02'));
+    const st = async () => ({ note: await T(X.p, '#pdNote'), total: await T(X.p, '#pdTotal'), badB: await X.p.$eval('#pdBack', e => e.classList.contains('bad')), badA: await X.p.$eval('#pdLeave', e => e.classList.contains('bad')), copy: await X.p.$eval('#pdCopy', e => e.disabled) });
+    let s = await st();
+    ok('crossing Oct 1, 2027: says the next year\'s rates are not here, prices nothing', s.note === 'Rates from Oct 1, 2027 on (FY 2028) aren’t in this lookup yet, so the trip must end by Sep 30, 2027.' && s.total === '$0.00' && s.copy && s.badB && !s.badA, JSON.stringify(s));
+    const setD = (id, v) => X.p.$eval(id, (e, v) => { e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, v);
+    await setD('#pdLeave', '2026-09-29'); await setD('#pdBack', '2026-10-02'); s = await st();
+    ok('starting before Oct 1, 2026: says so and marks Leave', s.note === 'This lookup has FY 2027 rates only, so the trip must start on or after Oct 1, 2026.' && s.badA && !s.badB, JSON.stringify(s));
+    await setD('#pdLeave', '2027-01-01'); await setD('#pdBack', '2027-01-31'); s = await st();
+    ok('31 days: says why there is no total', /^Stays over 30 days often follow different rules/.test(s.note) && !s.badA && !s.badB, JSON.stringify(s));
+    await setD('#pdBack', '2027-01-30'); s = await st();
+    ok('30 days: priced', s.total !== '$0.00' && !s.copy, JSON.stringify(s));
+    await done(X, '7');
+  }
+
   await b.close();
   console.log(R.join('\n')); const f = R.filter(x => x.startsWith('FAIL')).length; console.log(f ? 'FAILS: ' + f : 'ALL PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.log(R.join('\n')); console.log('CRASH', e); process.exit(2); });

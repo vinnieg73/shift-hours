@@ -2440,11 +2440,14 @@ details.help li::marker { color: var(--ink-3); }
     const a = parseD(S.leave), b = parseD(S.back);
     if (!a || !b) return { err: 'Add the day you leave and the day you return to see a trip total.' };
     if (b < a) return { err: 'The return day is before the day you leave.', bad: true };
-    if (a < parseD(D.start) || b > parseD(D.end)) return { err: 'This uses FY ' + D.fy + ' rates, so dates must fall between ' + fmtD(parseD(D.start), 1) + ' and ' + fmtD(parseD(D.end), 1) + '.' };
+    // the next rate year is not in the data: say so, never price those days with this year's rates
+    const s0 = parseD(D.start), e0 = parseD(D.end);
+    if (b > e0) return { err: 'Rates from ' + fmtD(new Date(e0.getFullYear(), e0.getMonth(), e0.getDate() + 1), 1) + ' on (FY ' + (+D.fy + 1) + ') aren’t in this lookup yet, so the trip must end by ' + fmtD(e0, 1) + '.', badB: true };
+    if (a < s0) return { err: 'This lookup has FY ' + D.fy + ' rates only, so the trip must start on or after ' + fmtD(s0, 1) + '.', badA: true };
     const ai = area();
     if (ai == null) return { err: cur && cur.out ? 'There’s no trip total for a place that isn’t in this lookup.' : cur ? 'Pick a rate area above first.' : 'Pick a place above first.' };
     const n = Math.round((b - a) / 864e5) + 1;
-    if (n > 30) return { err: 'Trips longer than 30 days often use different rules. Try a shorter trip.' };
+    if (n > 30) return { err: 'Stays over 30 days often follow different rules, so this adds up trips of 30 days or less. Check with your employer.' };
     const days = [];
     for (let i = 0; i < n; i++) {
       const d = new Date(a.getFullYear(), a.getMonth(), a.getDate() + i), k = iso(d), rt = PDcore.rateOn(ai, d), m = rt.mie, split = D.mie[m];
@@ -2464,7 +2467,7 @@ details.help li::marker { color: var(--ink-3); }
   function renderTrip() {
     $('pdLeave').value = S.leave || ''; $('pdBack').value = S.back || '';
     const r = compute();
-    $('pdBack').classList.toggle('bad', !!r.bad);
+    $('pdBack').classList.toggle('bad', !!(r.bad || r.badB)); $('pdLeave').classList.toggle('bad', !!r.badA);
     if (r.err) {
       $('pdTotal').innerHTML = '<span class="cur">$</span>0<span class="cts">.00</span>'; $('pdTotal').classList.add('err'); $('pdCopy').disabled = true;
       $('pdBreak').innerHTML = ''; $('pdRows').innerHTML = ''; $('pdNote').textContent = r.err; $('pdDaysDisc').hidden = true; return;
