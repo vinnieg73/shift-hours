@@ -1192,11 +1192,12 @@ details.help li::marker { color: var(--ink-3); }
     try { if (localStorage.getItem(XKEY) !== x) localStorage.setItem(XKEY, x); } catch (e) {}
   }
   writeX();
-  let saveT = 0;
+  let saveT = 0, held = false; // held: a restore was just written; this page is reloading and must not save over it
   // writes only when this tab's state differs from what it last read or wrote, so an idle
   // older tab being hidden or closed cannot put its stale copy over another tab's edits
   const flush = () => {
     clearTimeout(saveT); saveT = 0;
+    if (held) return;
     const txt = JSON.stringify(S); if (txt === last) return;
     // storage full or turned off: the Your data card says so (it listens for this event)
     try { localStorage.setItem(KEY, txt); last = txt; lastRead = null; } catch (e) { document.dispatchEvent(new Event('shift-hours-save-failed')); return; }
@@ -1994,7 +1995,8 @@ details.help li::marker { color: var(--ink-3); }
   function selectText(id) { const el = $(id), r = document.createRange(), u = el.querySelector('small'); r.selectNodeContents(el); if (u) r.setEndBefore(u); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
   copier('copyDec', 'dec'); copier('copyHm', 'hm2'); copier('copyWeek', 'wDec');
 
-  window.__hours = { reapply, parse, toMin, roundMin, span, compute, computeDay, renderWeek, normalise, tickLive, flush, get S() { return S; } };
+  const hold = () => { held = true; clearTimeout(saveT); saveT = 0; };
+  window.__hours = { reapply, parse, toMin, roundMin, span, compute, computeDay, renderWeek, normalise, tickLive, flush, hold, get S() { return S; } };
   // if saved state breaks the page, keep a copy of it (instead of deleting it) and start fresh
   try { build(); tickLive(); } catch (e) {
     console.error(e);
@@ -2666,6 +2668,9 @@ details.help li::marker { color: var(--ink-3); }
       keys.forEach((k, i) => { try { if (get(k) !== was[i]) { if (was[i] == null) localStorage.removeItem(k); else localStorage.setItem(k, was[i]); } } catch (x) {} });
       msg('Nothing was changed: this browser would not save it (its storage is full or turned off).', true); return;
     }
+    // this page keeps running until the new one arrives (seconds on a slow network): a punch tick or a
+    // keystroke in that time must not save the old state over what was just restored
+    try { window.__hours.hold(); } catch (e) {}
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     location.reload();
   }

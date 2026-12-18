@@ -95,7 +95,7 @@ const lost = (was, now, skip = []) => { const a = leaves(was), b = leaves(now); 
     ok('1: no page errors on today\'s page', !A.errs.filter(e => !/old-/.test(e)).length, A.errs.join(' | ')); await A.ctx.close();
   }
 
-  // ---- 2: a restore is all or nothing ----
+  // ---- 2: a restore is all or nothing, and the page it replaces can't save over it while it reloads ----
   {
     const A = await mk();
     const mineH = { fmt: '12', nBreaks: 0, breakMode: 'min', round: 0, roundBreaks: 1, start: { v: '800', ap: 'am' }, end: { v: '400', ap: 'pm' }, live: false, liveAt: 0, outAt: 0, br: [blankBr(), blankBr(), blankBr()], week: [day('800', '400', ''), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', '')] };
@@ -109,6 +109,18 @@ const lost = (was, now, skip = []) => { const a = leaves(was), b = leaves(now); 
     const half = await A.p.evaluate(([HK, PK]) => ({ h: JSON.parse(localStorage.getItem(HK)).start.v, p: JSON.parse(localStorage.getItem(PK)).sel.z, msg: document.getElementById('dataMsg').textContent }), [HK, PK]);
     ok('2 a restore that can\'t be written in full changes nothing', half.h === '800' && half.p === '98101', JSON.stringify(half));
     ok('2 and says so in plain words', /Nothing was changed/.test(half.msg), half.msg);
+    // the page being replaced is still running while the new one loads (a slow network): an edit or a tick then must not land
+    await A.p.goto(base); await A.p.waitForTimeout(300);
+    const top = u => u.href === base; let slow = true; await A.ctx.route(top, async r => { if (slow) { slow = false; await new Promise(res => setTimeout(res, 1500)); } r.continue(); });
+    await A.p.setInputFiles('#bkFile', file); await waitIn(A.p);
+    // a timer in the old page fires while the new one is on its way, like the punch clock's half-minute tick
+    await A.p.evaluate(() => setTimeout(() => { const i = document.getElementById('startIn'); i.value = '1111'; i.dispatchEvent(new Event('input', { bubbles: true })); window.__hours.flush(); dispatchEvent(new Event('pagehide')); localStorage.setItem('ran', '1'); }, 300));
+    const nav = A.p.waitForNavigation({ waitUntil: 'load', timeout: 10000 });
+    await A.p.click('#inYes');
+    await nav; await A.p.waitForTimeout(400);
+    const after = await A.p.evaluate(HK => ({ ran: localStorage.getItem('ran'), box: document.getElementById('startIn').value, stored: JSON.parse(localStorage.getItem(HK)).start.v, w2: document.getElementById('w2s').value }), HK);
+    ok('2 the restored week is what the reloaded page shows and keeps', after.ran && after.box === '615' && after.stored === '615' && after.w2 === '615', JSON.stringify(after));
+    await A.ctx.unroute(top);
     ok('2: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
   }
 
