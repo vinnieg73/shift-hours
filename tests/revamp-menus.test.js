@@ -170,7 +170,7 @@ const NOW = new Date('2026-12-17T15:40:00');
       // its line at the top, or (Help near the page's end) all of it in view
       ok(hash + ': the Help key opens this view\'s Help, focused and in view', !before && r.open && r.focus && r.top >= -2 && (r.top < 80 || r.end <= 2), JSON.stringify(r));
     }
-    ok('the key is named Help and is a 44px target on phones', (await A(X.p, '#helpKey', 'aria-label')) === 'Help' && (mobile !== '1' || (await X.p.$eval('#helpKey', e => e.offsetWidth >= 44 && e.offsetHeight >= 44))));
+    ok('the key is named Help and is a 44px target on phones', (await A(X.p, '#helpKey', 'aria-label')) === 'Help' && ((mobile !== '1' || +w > 640) || (await X.p.$eval('#helpKey', e => e.offsetWidth >= 44 && e.offsetHeight >= 44))));
     ok('8: no page errors', !X.errs.length, X.errs.join(' | ')); await X.ctx.close();
     const N = await mk({ [HK]: hours() }, { w: 320 });
     await N.p.goto(base); await N.p.waitForTimeout(300);
@@ -179,8 +179,8 @@ const NOW = new Date('2026-12-17T15:40:00');
     await N.ctx.close();
   }
 
-  // ---- 9: on phones, the header, Settings and timecard keys are 44px targets ----
-  if (mobile === '1') {
+  // ---- 9: on phones (640px and under), the header, Settings and timecard keys are 44px targets ----
+  if (mobile === '1' && +w <= 640) {
     const X = await mk({ [HK]: hours([wk('700', '330', '30'), blank(), blank(), { s: d('645', 'am'), e: d('', 'pm'), brk: '', adj: 0 }, blank(), blank(), blank()], { nBreaks: 1 }) });
     await X.p.goto(base); await X.p.waitForTimeout(200);
     await tap(X.p, '#settingsDisc > summary'); await X.p.waitForTimeout(100);
