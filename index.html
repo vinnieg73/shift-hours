@@ -2183,7 +2183,9 @@ details.help li::marker { color: var(--ink-3); }
   // ---- view switch ----
   const viewSeg = $('viewSeg'), sub = document.querySelector('.wrap > header .sub'), subHr = sub ? sub.textContent : '', titleHr = document.title;
   function pill(seg) { const b = seg.querySelector('button[aria-pressed="true"], button[aria-selected="true"]'); if (!b || !b.offsetWidth) return; seg.style.setProperty('--px', b.offsetLeft + 'px'); seg.style.setProperty('--pw', b.offsetWidth + 'px'); seg.style.setProperty('--po', '1'); }
-  function setView(v, keep) {
+  let startV = 'hr'; // the view the page opened on: Back from another view returns there
+  // keep: the view the page opens on (nothing stored); pop: Back or Forward chose it (history is already there)
+  function setView(v, keep, pop) {
     document.body.dataset.view = v;
     $('hrView').hidden = v !== 'hr'; $('pdView').hidden = v !== 'pd'; $('moView').hidden = v !== 'mo';
     // a tab list: the open view's tab is selected and is the one Tab stops on (arrow keys reach the others)
@@ -2195,6 +2197,13 @@ details.help li::marker { color: var(--ink-3); }
       try { localStorage.setItem(VKEY, v); } catch (e) {}
       // a #perdiem / #hours / #months link picked the first view; after a tap, the remembered view wins
       if (location.hash === '#perdiem' || location.hash === '#hours' || location.hash === '#months') try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+      // like an app's tabs: one history step at most, so Back from another view returns to the first one, and the
+      // next Back leaves the page. The address stays as it is (a #perdiem in it would beat the remembered view).
+      // Not while a #move= link is waiting for its answer, so Back can't offer the move twice
+      if (!pop) try {
+        if (history.state && history.state.shv) { if (v === startV) history.back(); else history.replaceState({ shv: v }, ''); }
+        else if (v !== startV && !location.hash) history.pushState({ shv: v }, '');
+      } catch (e) {}
     }
     if (v === 'pd') ensureData();
     if (v === 'mo' && window.__months) window.__months.show();
@@ -2414,8 +2423,11 @@ details.help li::marker { color: var(--ink-3); }
   const fromHash = () => location.hash === '#perdiem' ? 'pd' : location.hash === '#hours' ? 'hr' : location.hash === '#months' ? 'mo' : null;
   let v = fromHash();
   if (!v) { try { v = localStorage.getItem(VKEY); } catch (e) {} }
-  setView(v === 'pd' || v === 'mo' ? v : 'hr', true);
+  startV = v === 'pd' || v === 'mo' ? v : 'hr';
+  setView(startV, true);
   window.addEventListener('hashchange', () => { const h = fromHash(); if (h) setView(h); });
+  // Back or Forward: the view that step was on (a #perdiem typed into the address is left to hashchange)
+  window.addEventListener('popstate', e => { const h = e.state && e.state.shv; if (h) setView(h, false, true); else if (!location.hash) setView(startV, false, true); });
 })();
 </script>
 <script>
