@@ -991,6 +991,10 @@ details.help li::marker { color: var(--ink-3); }
       </div>
     </div>
     <input type="file" id="bkFile" accept="application/json,.json" hidden>
+    <div class="dpanel incoming" id="keptPanel" hidden>
+      <p id="keptText"></p>
+      <div class="dkeys"><button type="button" class="key" id="keptBack">Put back</button><button type="button" class="key" id="keptSave">Save as file</button><button type="button" class="ghost" id="keptDrop">Delete copy</button></div>
+    </div>
     <div class="dpanel" id="movePanel" hidden>
       <div class="qr" id="qrBox" role="img" aria-label="QR code that carries this week to another device"></div>
       <div class="dside">
@@ -1996,12 +2000,15 @@ details.help li::marker { color: var(--ink-3); }
   copier('copyDec', 'dec'); copier('copyHm', 'hm2'); copier('copyWeek', 'wDec');
 
   const hold = () => { held = true; clearTimeout(saveT); saveT = 0; };
-  window.__hours = { reapply, parse, toMin, roundMin, span, compute, computeDay, renderWeek, normalise, tickLive, flush, hold, get S() { return S; } };
-  // if saved state breaks the page, keep a copy of it (instead of deleting it) and start fresh
+  window.__hours = { reapply, parse, toMin, roundMin, span, compute, computeDay, renderWeek, normalise, tickLive, flush, hold, get held() { return held; }, get S() { return S; } };
+  // if saved state breaks the page, set it aside in KEY-backup (the Your data card offers it back) and start blank.
+  // A copy already waiting there is never overwritten; when this one can't be set aside, nothing is saved over it
   try { build(); tickLive(); } catch (e) {
     console.error(e);
-    try { const old = localStorage.getItem(KEY); if (old) localStorage.setItem(KEY + '-backup', old); } catch (e2) {}
-    S = normalise(null);
+    let kept = false;
+    try { const old = localStorage.getItem(KEY), was = localStorage.getItem(KEY + '-backup'); if (!old || old === was) kept = true; else if (was == null) { localStorage.setItem(KEY + '-backup', old); kept = true; } } catch (e2) {}
+    if (!kept) held = true; // the Your data card says so (it reads __hours.held)
+    S = normalise(null); S.start.v = ''; S.end.v = '';
     try { build(); } catch (e3) { console.error(e3); }
   }
 })();
@@ -2607,7 +2614,7 @@ details.help li::marker { color: var(--ink-3); }
 // ---- your data: backup file, restore, move to another device by link or QR. Reads and writes the two saved
 // states and the view, then reloads, so the hours and per diem code above never has to know about it ----
 (() => {
-  const HK = 'shift-hours-v1', PK = 'shift-hours-perdiem-v1', VK = 'shift-hours-view', DONE = 'shift-hours-restored';
+  const HK = 'shift-hours-v1', PK = 'shift-hours-perdiem-v1', VK = 'shift-hours-view', DONE = 'shift-hours-restored', KEPT = HK + '-backup';
   const $ = id => document.getElementById(id);
   const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const parse = t => { try { return t ? JSON.parse(t) : null; } catch (e) { return null; } };
@@ -2657,13 +2664,15 @@ details.help li::marker { color: var(--ink-3); }
   function apply(b) {
     settle();
     // all or nothing: if one part can't be written (storage full), the parts already written are put back
-    const keys = [HK, HK + 'x', PK, VK], was = keys.map(get);
+    const keys = [HK, HK + 'x', PK, VK, KEPT], was = keys.map(get);
     try {
       // a part the bundle does not carry (no per diem used on the other device) stays as it is here
       // the hours page's clock-change side copy (shift-hours-v1x) belongs to the hours being replaced
       if (b.hours) { localStorage.setItem(HK, JSON.stringify(b.hours)); localStorage.removeItem(HK + 'x'); }
       if (b.perdiem) localStorage.setItem(PK, JSON.stringify(b.perdiem));
       if (b.view === 'pd' || b.view === 'hr' || b.view === 'mo') localStorage.setItem(VK, b.view);
+      // a kept copy put back lives in HK again; if it still breaks the page, the page sets it aside again
+      if (pendingFrom === 'kept') localStorage.removeItem(KEPT);
     } catch (e) {
       keys.forEach((k, i) => { try { if (get(k) !== was[i]) { if (was[i] == null) localStorage.removeItem(k); else localStorage.setItem(k, was[i]); } } catch (x) {} });
       msg('Nothing was changed: this browser would not save it (its storage is full or turned off).', true); return;
@@ -2672,7 +2681,7 @@ details.help li::marker { color: var(--ink-3); }
     // keystroke in that time must not save the old state over what was just restored
     try { window.__hours.hold(); } catch (e) {}
     // the reloaded page says what came in (this tab only, read once)
-    try { sessionStorage.setItem(DONE, (pendingFrom === 'file' ? 'Restored from the backup file: ' : 'Moved in from the other device: ') + describe(b) + '.'); } catch (e) {}
+    try { sessionStorage.setItem(DONE, ({ file: 'Restored from the backup file: ', kept: 'Put back: ' }[pendingFrom] || 'Moved in from the other device: ') + describe(b) + '.'); } catch (e) {}
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     location.reload();
   }
@@ -2705,25 +2714,31 @@ details.help li::marker { color: var(--ink-3); }
   // ---- save: on a phone or tablet the share sheet when it takes files (AirDrop, Save to Files), else a download.
   // A computer always downloads: desktop Safari and Chrome/Edge on Windows share files too, but their menus can't save to disk ----
   const touchOnly = () => { try { return matchMedia('(hover: none) and (pointer: coarse)').matches; } catch (e) { return false; } };
-  async function saveBackup() {
-    if (!canStore()) { msg(NOSTORE, true); return; } // the saved state would be empty or old
-    const b = bundle(), txt = JSON.stringify(b, null, 1), name = 'shift-hours-backup-' + b.saved.slice(0, 10) + '.json';
+  // a bundle as a file: true once it went to the share sheet or the downloads
+  async function saveFile(b, name) {
+    const txt = JSON.stringify(b, null, 1);
     try {
       const f = new File([txt], name, { type: 'application/json' });
-      if (touchOnly() && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Shift Hours backup' }); msg('Backup sent to the share sheet.'); return; }
-    } catch (e) { if (e && e.name === 'AbortError') { msg('Backup not saved: the share sheet was closed.', true); return; } }
+      if (touchOnly() && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Shift Hours backup' }); msg('Backup sent to the share sheet.'); return true; }
+    } catch (e) { if (e && e.name === 'AbortError') { msg('Backup not saved: the share sheet was closed.', true); return false; } }
     const a = document.createElement('a'), url = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
     msg('Backup saved as ' + name + '.');
+    return true;
+  }
+  async function saveBackup() {
+    if (!canStore()) { msg(NOSTORE, true); return; } // the saved state would be empty or old
+    const b = bundle();
+    await saveFile(b, 'shift-hours-backup-' + b.saved.slice(0, 10) + '.json');
   }
   // ---- restore: pick the file, read it, then the same "Replace / Keep mine" question as a move ----
   let pending = null, pendingFrom = '';
   function offer(b, from) {
     if (!b.hours && !b.perdiem) { dropHash(); msg(from === 'file' ? 'That backup has nothing saved in it, so nothing was changed.' : 'That move link has nothing saved in it, so nothing was changed.', true); return; }
     pending = b; pendingFrom = from;
-    $('inText').innerHTML = '<b>' + (from === 'file' ? 'A backup file is ready' : 'A week from another device is ready') + ':</b> ' + (describe(b) + '.' + losses(b)).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + ' Replace what is on this device?';
-    $('movePanel').hidden = true; $('inPanel').hidden = false; msg('');
+    $('inText').innerHTML = '<b>' + ({ file: 'A backup file is ready', kept: 'The kept copy is ready' }[from] || 'A week from another device is ready') + ':</b> ' + (describe(b) + '.' + losses(b)).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + ' Replace what is on this device?';
+    $('movePanel').hidden = true; $('keptPanel').hidden = true; $('inPanel').hidden = false; msg('');
     const hr = document.querySelector('#viewSeg [data-v="hr"]'); if (hr && hr.getAttribute('aria-selected') !== 'true') hr.click();
     $('inPanel').scrollIntoView({ block: 'nearest' }); $('inYes').focus();
   }
@@ -2734,7 +2749,27 @@ details.help li::marker { color: var(--ink-3); }
   });
   $('inYes').addEventListener('click', () => { if (pending) apply(pending); });
   const dropHash = () => { try { if (/move=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch (e) {} };
-  $('inNo').addEventListener('click', () => { pending = null; $('inPanel').hidden = true; dropHash(); });
+  $('inNo').addEventListener('click', () => { pending = null; $('inPanel').hidden = true; dropHash(); showKept(); });
+
+  // ---- a kept copy: saved hours that broke the page at startup were set aside in KEPT. Offered back here
+  // (put back, save as a file, or delete), never thrown away without a word ----
+  const keptBundle = () => { const h = parse(get(KEPT)); return h && typeof h === 'object' && !Array.isArray(h) ? { app: 'shift-hours', v: 1, hours: h } : null; };
+  function showKept() {
+    const k = keptBundle(); $('keptPanel').hidden = !k; if (!k) return;
+    $('keptText').innerHTML = '<b>A copy was kept.</b> ' + ('The page could not open these saved hours, so it started empty and kept them here: ' + describe(k) + '.').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  }
+  $('keptBack').addEventListener('click', () => { const k = keptBundle(); if (k) offer(k, 'kept'); else showKept(); });
+  $('keptSave').addEventListener('click', () => { const k = keptBundle(); if (!k) { showKept(); return; } k.saved = new Date().toISOString(); saveFile(k, 'shift-hours-kept-copy-' + k.saved.slice(0, 10) + '.json'); });
+  $('keptDrop').addEventListener('click', () => {
+    const k = $('keptDrop');
+    if (!k.dataset.arm) { k.dataset.arm = '1'; k.textContent = 'Tap again to delete'; clearTimeout(k._t); k._t = setTimeout(() => { delete k.dataset.arm; k.textContent = 'Delete copy'; }, 3000); return; }
+    clearTimeout(k._t); delete k.dataset.arm; k.textContent = 'Delete copy';
+    try { localStorage.removeItem(KEPT); } catch (e) {}
+    showKept(); msg(get(KEPT) == null ? 'The kept copy was deleted.' : 'Could not delete the kept copy.', get(KEPT) != null);
+  });
+  showKept();
+  // a second set of saved hours broke the page while a kept copy waits: the page leaves them as they are and saves nothing
+  try { if (window.__hours.held) { saveFailed = true; msg('This page is not saving your changes: the hours saved here could not be opened, so they are left as they are.', true); } } catch (e) {}
 
   // ---- move: a QR code and a link that carry the week ----
   let qrLoad = null;

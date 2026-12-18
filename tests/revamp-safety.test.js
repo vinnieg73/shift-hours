@@ -144,6 +144,48 @@ const lost = (was, now, skip = []) => { const a = leaves(was), b = leaves(now); 
     ok('3: no page errors', !A.errs.length, A.errs.join(' | ')); await A.ctx.close();
   }
 
+  // ---- 4: saved hours that break the page are set aside, offered back, and never overwritten by a second break ----
+  {
+    const A = await mk();
+    // the first build() of a page load throws when the test asks for it (a stand-in for a bug that some saved state trips)
+    await A.ctx.addInitScript(() => { if (sessionStorage.getItem('breakOnce')) { sessionStorage.removeItem('breakOnce'); const rw = Element.prototype.replaceWith; Element.prototype.replaceWith = function (...a) { Element.prototype.replaceWith = rw; throw new Error('test: build broke'); }; } });
+    A.errs.length = 0;
+    const X = { fmt: '12', nBreaks: 0, breakMode: 'min', round: 0, roundBreaks: 1, start: { v: '845', ap: 'am' }, end: { v: '517', ap: 'pm' }, live: false, liveAt: 0, outAt: 0, br: [blankBr(), blankBr(), blankBr()], week: [day('700', '330', '30'), day('700', '330', '30'), day('700', '330', '30'), day('', '', ''), day('', '', ''), day('', '', ''), day('', '', '')] };
+    const Y = JSON.parse(JSON.stringify(X)); Y.week[4] = day('900', '500', ''); Y.start.v = '930';
+    const breakOn = async st => { await seed(A.p, st); await A.p.evaluate(() => sessionStorage.setItem('breakOnce', '1')); await A.p.goto(base); await A.p.waitForTimeout(500); };
+    await breakOn({ [HK]: X });
+    const one = await A.p.evaluate(([HK]) => ({ kept: JSON.parse(localStorage.getItem(HK + '-backup')).start.v, start: document.getElementById('startIn').value, now: JSON.parse(localStorage.getItem(HK)).week[0].s.v, panel: !document.getElementById('keptPanel').hidden && document.getElementById('keptText').textContent }), [HK]);
+    ok('4 the hours that broke the page are set aside, and the page starts blank (no example times as real ones)', one.kept === '845' && one.start === '' && one.now === '', JSON.stringify(one));
+    ok('4 the card says a copy was kept, and what is in it', /^A copy was kept\. The page could not open these saved hours.*: 3 days filled in the week, a shift in the calculator\.$/.test(one.panel), one.panel);
+    await A.p.screenshot({ path: path.join(process.env.SHOTS || require('os').tmpdir(), `kept-${w}-${scheme}.png`), fullPage: true });
+    // save it as a file: a normal backup that Restore takes
+    const [dl] = await Promise.all([A.p.waitForEvent('download', { timeout: 8000 }), A.p.click('#keptSave')]);
+    const got = JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8'));
+    ok('4 Save as file gives a backup file with those hours', got.app === 'shift-hours' && got.hours.week[2].s.v === '700' && /^shift-hours-kept-copy-\d{4}-\d\d-\d\d\.json$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+    // a second break, with other hours, while the first copy waits: the first copy stays and the new hours are not saved over
+    await A.p.evaluate(([HK, Y]) => localStorage.setItem(HK, JSON.stringify(Y)), [HK, Y]);
+    await A.p.evaluate(() => sessionStorage.setItem('breakOnce', '1')); await A.p.reload(); await A.p.waitForTimeout(400);
+    await A.p.fill('#startIn', '1000'); await A.p.waitForTimeout(400); await A.p.evaluate(() => dispatchEvent(new Event('pagehide')));
+    const two = await A.p.evaluate(([HK]) => ({ kept: JSON.parse(localStorage.getItem(HK + '-backup')).start.v, now: JSON.parse(localStorage.getItem(HK)).start.v, msg: document.getElementById('dataMsg').textContent }), [HK]);
+    ok('4 a second break keeps the first copy and leaves the newer hours as they were', two.kept === '845' && two.now === '930', JSON.stringify(two));
+    ok('4 and says changes are not being saved', /not saving your changes/.test(two.msg), two.msg);
+    // put back: asks first, then the copy is the saved hours again and the copy is gone
+    await A.p.click('#keptBack'); await waitIn(A.p);
+    const ask = await T(A.p, '#inText');
+    ok('4 Put back asks first and says what it replaces', /^The kept copy is ready: 3 days filled in the week, a shift in the calculator\. It replaces this device’s 4 days filled in the week and the shift in the calculator\. Replace what is on this device\?$/.test(ask), ask);
+    await replace(A.p);
+    const back = await A.p.evaluate(([HK]) => ({ kept: localStorage.getItem(HK + '-backup'), w2: document.getElementById('w2s').value, start: document.getElementById('startIn').value, msg: document.getElementById('dataMsg').textContent, panel: document.getElementById('keptPanel').hidden }), [HK]);
+    ok('4 after Put back the hours are back and the copy is gone', back.kept === null && back.w2 === '700' && back.start === '845' && back.panel && /^Put back: 3 days/.test(back.msg), JSON.stringify(back));
+    // delete: two taps
+    await A.p.evaluate(([HK, X]) => localStorage.setItem(HK + '-backup', JSON.stringify(X)), [HK, X]); await A.p.reload(); await A.p.waitForTimeout(300);
+    await A.p.click('#keptDrop');
+    const armed = await A.p.evaluate(([HK]) => [document.getElementById('keptDrop').textContent, !!localStorage.getItem(HK + '-backup')], [HK]);
+    await A.p.click('#keptDrop');
+    const gone = await A.p.evaluate(([HK]) => [localStorage.getItem(HK + '-backup'), document.getElementById('keptPanel').hidden, document.getElementById('dataMsg').textContent], [HK]);
+    ok('4 Delete copy takes a second tap, then the copy is gone', armed[0] === 'Tap again to delete' && armed[1] && gone[0] === null && gone[1] && gone[2] === 'The kept copy was deleted.', JSON.stringify([armed, gone]));
+    ok('4: no page errors but the planted one', A.errs.every(e => /test: build broke/.test(e)), A.errs.join(' | ')); await A.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);
