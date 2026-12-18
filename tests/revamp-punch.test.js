@@ -136,6 +136,24 @@ function genCase() {
     noErr('3', A); await A.ctx.close();
   }
 
+  // ---- 4: a timecard day rounds the same way as the calculator ----
+  {
+    const A = await mk(null);
+    await A.p.goto(base); await A.p.waitForTimeout(200);
+    const cases = Array.from({ length: 4000 }, genCase).map(c => ({ ...c, st: { ...c.st, nBreaks: 1, breakMode: 'min' } }));
+    // the edges: almost a day rounding to a whole one, and 0:00 to 24:00
+    const edge = (fmt, round, s, sa, e, ea) => ({ st: { fmt, round, roundBreaks: 1, nBreaks: 1, breakMode: 'min', start: { v: s, ap: sa }, end: { v: e, ap: ea }, br: [br(), br(), br()] } });
+    cases.push(edge('12', 15, '451', 'am', '438', 'am'), edge('12', 15, '1205', 'am', '12', 'am'), edge('24', 6, '0802', '', '0759', ''), edge('24', 0, '0', '', '2400', ''));
+    const got = await A.p.evaluate(list => {
+      const H = window.__hours, S = H.S, keep = JSON.stringify(S);
+      const res = list.map(c => { Object.assign(S, { fmt: c.fmt, round: c.round, roundBreaks: c.roundBreaks }); const d = H.computeDay({ s: c.start, e: c.end, brk: c.br[0].min, adj: 0 }); Object.assign(S, { nBreaks: 1, breakMode: 'min', start: c.start, end: c.end, br: c.br, live: false, liveAt: 0 }); const k = H.compute(); return [d.state, d.total, k.total, !!k.errs.total, !!k.block]; });
+      Object.assign(S, JSON.parse(keep)); return res;
+    }, cases.map(c => c.st));
+    const bad = got.map(([st, dt, ct, neg, blk], i) => (blk || neg ? st !== 'bad' : st !== 'ok' || dt !== ct) ? JSON.stringify([st, dt, ct]) + ' :: ' + JSON.stringify(cases[i].st.start) + JSON.stringify(cases[i].st.end) + ' round ' + cases[i].st.round : '').filter(Boolean);
+    ok(cases.length + ' generated days: the timecard total matches the calculator', !bad.length && got.slice(-4).every(g => g[1] === 1440), bad.length + ' differ; first: ' + bad.slice(0, 3).join(' || '));
+    noErr('4', A); await A.ctx.close();
+  }
+
   await b.close();
   console.log(R.join('\n'));
   process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);

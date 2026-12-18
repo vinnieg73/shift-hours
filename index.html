@@ -1310,8 +1310,9 @@ details.help li::marker { color: var(--ink-3); }
       r.need = !typed.s && !typed.e ? 'Add start and end times' : !typed.s ? 'Add a start time' : 'Add an end time';
       return r;
     }
-    const ra = roundMin(a, S.round), rb = roundMin(b, S.round);
-    const gross = (rb === 1440 && ra === 0 && a !== b) ? 1440 : span(ra % 1440, rb % 1440);
+    // rounded along the shift, as compute() does
+    const len = a % 1440 === b % 1440 ? (a === 0 && b === 1440 ? 1440 : 0) : span(a, b);
+    const gross = roundMin(a + len, S.round) - roundMin(a, S.round);
     if (!gross) r.decs.unshift(sameNote(a, b));
     // a punched shift added on a night the clocks changed keeps the real time it was worked
     const adj = gross ? +D.adj || 0 : 0;
