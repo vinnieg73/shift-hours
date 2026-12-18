@@ -210,6 +210,19 @@ const NOW = new Date('2026-12-17T15:40:00'); // a Thursday in December, FY 2027
     await done(X, '11');
   }
 
+  // ---- 12: picking the same place again keeps its rate-area choice; another place starts fresh ----
+  {
+    const aus = DATA.areas.findIndex(a => a[0] === 'Austin' && a[1] === 'TX');
+    const X = await open(trip('TX', 'Austin', '2027-01-11', '2027-01-13', {}, aus));
+    ok('the saved Austin choice shows', !(await X.p.$eval('#pdNums', e => e.hidden)), await T(X.p, '#pdCty'));
+    const pick = async q => { await X.p.fill('#pdQ', ''); await X.p.type('#pdQ', q); await X.p.clock.runFor(50); await X.p.keyboard.press('Enter'); await X.p.clock.runFor(50); };
+    await pick('Austin, TX');
+    ok('Austin picked again keeps the choice and the trip total', !(await X.p.$eval('#pdNums', e => e.hidden)) && (await X.p.evaluate(() => window.__perdiem.S.ch)) === aus && (await T(X.p, '#pdTotal')) !== '$0.00', await T(X.p, '#pdTotal'));
+    await pick('Fort Worth, TX');
+    ok('another place in several areas asks again', (await X.p.$eval('#pdNums', e => e.hidden)) && (await X.p.evaluate(() => window.__perdiem.S.ch)) === null);
+    await done(X, '12');
+  }
+
   await b.close();
   console.log(R.join('\n')); const f = R.filter(x => x.startsWith('FAIL')).length; console.log(f ? 'FAILS: ' + f : 'ALL PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.log(R.join('\n')); console.log('CRASH', e); process.exit(2); });

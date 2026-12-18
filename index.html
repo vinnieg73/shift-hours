@@ -2354,9 +2354,10 @@ details.help li::marker { color: var(--ink-3); }
   function choose(h) {
     if (!h) return;
     const sel = h.kind === 'zip' ? { t: 'z', z: h.zip } : { t: 'p', st: h.st, n: h.n };
-    // meals given were for the trip to the last place, so another place starts with none taken off
-    const o = S.sel; if (!o || o.t !== sel.t || (sel.t === 'z' ? String(o.z) !== sel.z : o.st !== sel.st || o.n !== sel.n)) S.given = {};
-    cur = h; S.sel = sel; S.ch = null;
+    // meals given were for the trip to the last place, so another place starts with none taken off;
+    // the same place picked again keeps its meals and its rate-area choice
+    const o = S.sel; if (!o || o.t !== sel.t || (sel.t === 'z' ? String(o.z) !== sel.z : o.st !== sel.st || o.n !== sel.n)) { S.given = {}; S.ch = null; }
+    cur = h; S.sel = sel;
     q.value = ''; closeSug(); $('pdErr').hidden = true; save(); render(); q.blur();
   }
   q.addEventListener('input', () => { if (!D) ensureData(); showSug(); });
