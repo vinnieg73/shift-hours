@@ -101,7 +101,7 @@ const NOW = new Date('2026-12-17T15:40:00'); // a Thursday in December, FY 2027
   {
     let hold; const gate = new Promise(r => { hold = r; });
     let X = await open(trip('CO', 'Denver'), { noWait: true, route: ctx => ctx.route('**/data/perdiem-fy*.json', async r => { await gate; await r.continue(); }) });
-    await X.p.waitForTimeout(150);
+    await X.p.waitForFunction(() => /Loading/.test((document.getElementById('pdEmpty') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => {});
     ok('while loading: names the place', (await T(X.p, '#pdEmpty')) === 'Loading the rates for Denver, CO…', await T(X.p, '#pdEmpty'));
     hold(); await X.p.waitForFunction(() => !document.getElementById('pdRates').hidden, null, { timeout: 15000 });
     ok('then the rates show', (await T(X.p, '#pdPlace')) === 'Denver, CO');
@@ -159,7 +159,7 @@ const NOW = new Date('2026-12-17T15:40:00'); // a Thursday in December, FY 2027
   {
     const X = await open(trip('CO', 'Denver', '2027-01-11', '2027-01-15'));
     ok('the page shows $1,094.00', (await T(X.p, '#pdTotal')) === '$1,094.00', await T(X.p, '#pdTotal'));
-    await X.p.click('#pdCopy'); await X.p.clock.runFor(50);
+    await X.p.click('#pdCopy'); await X.p.waitForFunction(() => document.getElementById('pdCopy').textContent === 'Copied', null, { timeout: 5000 }).catch(() => {});
     const c = await X.p.evaluate(() => navigator.clipboard.readText());
     ok('Copy puts 1094.00 on the clipboard (no comma)', c === '1094.00', c);
     await done(X, '9');
@@ -170,7 +170,7 @@ const NOW = new Date('2026-12-17T15:40:00'); // a Thursday in December, FY 2027
     const X = await open(trip('VI', 'St Thomas', '2026-12-14', '2026-12-18', { '2026-12-15': [true, false, true], '2026-12-16': [true, true, true] }));
     const btn = await X.p.$('#pdCopyDays');
     ok('a Copy day by day key is there', !!btn && (await T(X.p, '#pdCopyDays')) === 'Copy day by day');
-    await X.p.click('#pdCopyDays'); await X.p.clock.runFor(50);
+    await X.p.click('#pdCopyDays'); await X.p.waitForFunction(() => document.getElementById('pdCopyDays').textContent === 'Copied', null, { timeout: 5000 }).catch(() => {});
     const c = (await X.p.evaluate(() => navigator.clipboard.readText())).split('\n');
     const r = await X.p.evaluate(() => { const r = window.__perdiem.compute(); return { n: r.n, total: r.total, hotel: r.hotel, mie: r.days.map(d => d.mie), hotels: r.days.map(d => d.hotel) }; });
     const usd = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
