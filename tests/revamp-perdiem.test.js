@@ -81,6 +81,20 @@ const NOW = new Date('2026-12-17T15:40:00'); // a Thursday in December, FY 2027
     await done(X, '4 stale');
   }
 
+  // ---- 5: rate-area choice keys say which number is which; the prompt fits same-name towns too ----
+  {
+    const X = await open(trip('IN', 'Washington'));
+    const c = await X.p.$$eval('#pdChoices .choice span', l => l.map(x => x.textContent));
+    ok('each choice labels its hotel and M&IE numbers', c.length > 1 && c.every(x => /^\$\d+ hotel\$\d+ M&IE$/.test(x)), c.join(' | '));
+    const ind = DATA.areas.findIndex(a => a[0] === 'Indianapolis / Carmel');
+    ok('and the numbers are the area\'s own (Dec lodging, M&IE)', c.includes('$' + DATA.areas[ind][4][2] + ' hotel$' + DATA.areas[ind][3] + ' M&IE'), c.join(' | '));
+    const pr = await T(X.p, '#pdChoices p');
+    ok('the prompt says "is in more than one rate area", not "crosses"', pr === 'Washington, IN is in more than one rate area. Pick where you’ll stay:', pr);
+    const cut = await X.p.$$eval('#pdChoices .choice', l => l.filter(e => e.scrollWidth > e.clientWidth + 1).length);
+    ok('no choice key overflows', !cut, cut);
+    await done(X, '5');
+  }
+
   await b.close();
   console.log(R.join('\n')); const f = R.filter(x => x.startsWith('FAIL')).length; console.log(f ? 'FAILS: ' + f : 'ALL PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.log(R.join('\n')); console.log('CRASH', e); process.exit(2); });

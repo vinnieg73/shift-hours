@@ -541,7 +541,8 @@ details.help li::marker { color: var(--ink-3); }
 #pdView .choice::before { content: ""; grid-area: r; width: 16px; height: 16px; border: 1.5px solid var(--ink-3); border-radius: 50%; }
 #pdView .choice b { grid-area: b; font: 600 14px/1.3 var(--sans); }
 #pdView .choice small { grid-area: c; font-size: 13px; line-height: 1.3; color: var(--ink-3); }
-#pdView .choice span { grid-area: s; font: 500 13px var(--mono); color: var(--ink); white-space: nowrap; }
+#pdView .choice span { grid-area: s; font: 500 13px/1.35 var(--mono); color: var(--ink-3); text-align: right; white-space: nowrap; }
+#pdView .choice span i { font-style: normal; color: var(--ink); }
 #pdView .choice[aria-pressed="true"] { border-color: var(--key-on-line); background: var(--key-on); }
 #pdView .choice[aria-pressed="true"]::before { border-color: var(--stamp); background: radial-gradient(circle, var(--stamp) 0 3.5px, transparent 4px); }
 #pdView .choice[aria-pressed="true"] small { color: var(--ink-2); }
@@ -2387,13 +2388,14 @@ details.help li::marker { color: var(--ink-3); }
     const a = area();
     if (cur.choices.length > 1) {
       chBox.hidden = false;
-      const what = cur.kind === 'zip' ? 'ZIP ' + cur.zip + ' crosses more than one rate area.' : cur.label + ' crosses more than one rate area.';
+      // "is in", not "crosses": most of these are several same-name towns in one state, not one town on a county line
+      const what = (cur.kind === 'zip' ? 'ZIP ' + cur.zip : cur.label) + ' is in more than one rate area.';
       chBox.innerHTML = '<p>' + esc(what) + ' Pick where you’ll stay:</p>' + cur.choices.map(c => {
         // same-name towns can list dozens of counties: show three and a count
         const cs = c.lab ? c.lab.split(', ') : [];
         const A = D.areas[c.a], lab = cs.length > 3 ? cs.slice(0, 3).join(', ') + ' and ' + (cs.length - 3) + ' more' : c.lab || (c.a === 0 ? 'Counties not on GSA’s list' : A[2]);
         const rn = A[5] && A[5].seasons && inFy(new Date()) ? PDcore.rateOn(c.a, new Date()) : null; // same rate as the big number
-        return '<button type="button" class="choice" data-a="' + c.a + '" aria-pressed="' + (c.a === a) + '"><b>' + esc(c.a === 0 ? 'Standard rate' : A[0] + ', ' + A[1]) + '</b><small>' + esc(lab) + '</small><span>$' + (rn ? rn.lodging : A[4][ni]) + ' · $' + A[3] + '</span></button>';
+        return '<button type="button" class="choice" data-a="' + c.a + '" aria-pressed="' + (c.a === a) + '"><b>' + esc(c.a === 0 ? 'Standard rate' : A[0] + ', ' + A[1]) + '</b><small>' + esc(lab) + '</small><span><i>$' + (rn ? rn.lodging : A[4][ni]) + '</i> hotel<br><i>$' + A[3] + '</i> M&amp;IE</span></button>';
       }).join('');
     } else { chBox.hidden = true; chBox.innerHTML = ''; }
     if (a == null) { nums.hidden = true; $('pdCty').textContent = ''; $('pdStatus').textContent = cur.label + ': pick a rate area'; return; }
