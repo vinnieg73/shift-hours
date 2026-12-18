@@ -271,6 +271,16 @@ const NOW = new Date('2026-12-17T15:40:00'); // a Thursday in December, FY 2027
     await done(X, '14');
   }
 
+  // ---- 15: a trip across a month or season change shows the nights at each rate, not "by month" ----
+  {
+    for (const [st, n, leave, back, want] of [['CO', 'Denver', '2026-10-29', '2026-11-03', '3 × $227 + 2 × $170'], ['VI', 'St Thomas', '2026-12-14', '2026-12-18', '2 × $324 + 2 × $414'], ['CO', 'Denver', '2027-01-11', '2027-01-15', '4 nights × $170']]) {
+      const X = await open(trip(st, n, leave, back));
+      const d = (await X.p.$eval('#pdBreak dd', e => e.textContent)).replace(/\u00a0/g, ' ');
+      ok(n + ' ' + leave + ': Lodging reads "' + want + '"', d === want, d);
+      await X.ctx.close();
+    }
+  }
+
   await b.close();
   console.log(R.join('\n')); const f = R.filter(x => x.startsWith('FAIL')).length; console.log(f ? 'FAILS: ' + f : 'ALL PASSED'); process.exit(f ? 1 : 0);
 })().catch(e => { console.log(R.join('\n')); console.log('CRASH', e); process.exit(2); });

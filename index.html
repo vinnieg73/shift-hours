@@ -2494,7 +2494,8 @@ details.help li::marker { color: var(--ink-3); }
     const t = money(r.total).split('.');
     $('pdTotal').innerHTML = '<span class="cur">$</span>' + t[0] + '<span class="cts">.' + t[1] + '</span>';
     const rows = [];
-    if (r.nights) { const c = [...new Set(r.days.filter(x => x.night).map(x => x.hotel))]; rows.push(['Lodging', r.nights + ' night' + (r.nights > 1 ? 's' : '') + (c.length === 1 ? ' × $' + c[0] : r.dod ? ', by season' : ', by month'), usd(r.hotel)]); }
+    // nights at each rate, in trip order ("3 × $227 + 2 × $170"), so a month or season change shows its sums
+    if (r.nights) { const c = new Map(); r.days.filter(x => x.night).forEach(x => c.set(x.hotel, (c.get(x.hotel) || 0) + 1)); rows.push(['Lodging', c.size === 1 ? r.nights + ' night' + (r.nights > 1 ? 's' : '') + ' × $' + [...c.keys()][0] : [...c].map(([v, k]) => k + '\u00a0×\u00a0$' + v).join(' + '), usd(r.hotel)]); }
     if (r.full) rows.push(['M&IE', r.full + ' full day' + (r.full > 1 ? 's' : '') + (r.m != null ? ' × $' + r.m : ', by season'), usd(r.fullAmt)]);
     rows.push(['Travel days', r.travelN + ' × ' + (r.m != null ? whole(r.m * 0.75) : '75%') + (r.m != null ? ' (75%)' : ', by season'), usd(r.travelAmt)]);
     const gl = {}; r.days.forEach(x => x.given.forEach((g, j) => { if (g) gl[MEALN[j]] = (gl[MEALN[j]] || 0) + 1; }));
